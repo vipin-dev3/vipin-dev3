@@ -1,6 +1,6 @@
 <div align="center">
 
-# Hi, I'm Vipin B B 👋
+# Hi, I'm Vipin B B 
 ### Software Developer & MCA Graduate • Full-Stack Web, Mobile (Flutter) & Blockchain
 
 [![Portfolio](https://img.shields.io/badge/Portfolio-Live-0f172a?style=for-the-badge&logo=vercel&logoColor=white)](https://portfolio-vipin.onrender.com/)
@@ -22,7 +22,7 @@ I am a **Software Developer** and **MCA graduate (9.01 CGPA)** from **St. Philom
 
 ---
 
-### 🚀 Featured Production Projects
+###  Featured Production Projects
 
 | Project | Description | Stack | Live | Repo |
 | :--- | :--- | :--- | :---: | :---: |

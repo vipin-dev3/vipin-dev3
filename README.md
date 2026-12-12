@@ -64,12 +64,25 @@ I am a **Software Developer** and **MCA graduate (9.01 CGPA)** from **St. Philom
 
 ---
 
-### 🎓 Education & Certifications
+### 🏅 Verified Skill Badges & Certifications
+
+| Credential | Issuer | Earned | Verification |
+| :--- | :--- | :---: | :---: |
+| **Build Collaborative Multi-Agent Systems with ADK & MCP** | Google Cloud Skills Boost | Dec 12, 2026 | [Verify](https://www.skills.google/public_profiles/13b98af3-7825-4eff-a7dd-e2d66bd0b571/badges/30285592) |
+| **Introduction to Generative AI** | Google Cloud Skills Boost | Dec 10, 2026 | [Verify](https://www.skills.google/public_profiles/13b98af3-7825-4eff-a7dd-e2d66bd0b571/badges/30255803) |
+| **AI Fluency: Framework and foundations** | Claude Academy (Anthropic) | Dec 10, 2026 | [Verify](https://academy.claude.com/verify/8ef1200d3e9947ce66a4c9d2c21e7662) |
+| **AI Foundations** | OpenAI Academy | Dec 2026 | [Verify](https://oaiacademy.credential.net/eea91a5d-6c7c-4c66-a706-029051f6a10d) |
+| **Data Analytics With Python** | NPTEL-Swayam | Mar 2025 | — |
+| **Cyber Security & Ethical Hacking** | 25-Hour Intensive Workshop | — | — |
+
+> 🌐 [Google Cloud Skills Public Profile](https://www.skills.google/public_profiles/13b98af3-7825-4eff-a7dd-e2d66bd0b571) *(Bronze League • 738 points)*
+
+---
+
+### 🎓 Education
 
 - **Master of Computer Applications (MCA)** — St. Philomena College, Mysore *(2024 – 2026 | **9.01 CGPA**)*
 - **Bachelor of Science (B.Sc in PCM)** — St. Philomena College, Mysore *(2017 – 2020 | **8.54 CGPA**)*
-- **Data Analytics with Python** — NPTEL-Swayam *(Jan 2025 – Mar 2025)*
-- **Cyber Security & Ethical Hacking** — 25-Hour Intensive Workshop
 
 ---
 

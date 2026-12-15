@@ -1,0 +1,106 @@
+{
+  "username": "vipin-dev3",
+  "headerName": "VIPIN BB",
+  "role": "Full-stack & Flutter developer building modern web apps",
+  "location": "Karnataka, India",
+  "avatar": "profile/avatar.jpg",
+  "avatarCrop": {
+    "focus": "appa",
+    "backgroundRemoval": true
+  },
+  "accent": "blue",
+  "about": [
+    {
+      "message": "feat: building AI agentic systems & interactive web apps",
+      "date": "2026-12"
+    },
+    {
+      "message": "learn: mastering ADK, MCP & GenAI workflows (Google/Claude/OpenAI)",
+      "date": "2026-12"
+    },
+    {
+      "message": "ship: launched DesignVault, KeyCraft Arena & IMA Flutter ERP",
+      "date": "2026-08"
+    },
+    {
+      "message": "init: started MCA at St. Philomena College, Mysore (9.01 CGPA)",
+      "date": "2024-08"
+    }
+  ],
+  "stack": [
+    { "name": "React", "slug": "react" },
+    { "name": "Vite", "slug": "vite" },
+    { "name": "Tailwind", "slug": "tailwindcss" },
+    { "name": "Flutter", "slug": "flutter" },
+    { "name": "Dart", "slug": "dart" },
+    { "name": "Node.js", "slug": "nodedotjs" },
+    { "name": "Express", "slug": "express" },
+    { "name": "Django", "slug": "django" },
+    { "name": "Python", "slug": "python" },
+    { "name": "JavaScript", "slug": "javascript" },
+    { "name": "TypeScript", "slug": "typescript" },
+    { "name": "PostgreSQL", "slug": "postgresql" },
+    { "name": "Docker", "slug": "docker" },
+    { "name": "Git", "slug": "git" },
+    { "name": "Ethereum", "slug": "ethereum" },
+    { "name": "Java", "slug": "openjdk" }
+  ],
+  "projects": [
+    {
+      "name": "Portfolio-VIPIN",
+      "url": "https://github.com/vipin-dev3/Portfolio-VIPIN",
+      "description": "Decoupled React & Vite portfolio with CI, Vitest coverage, and live previews.",
+      "language": "JavaScript",
+      "languageColor": "#F7DF1E",
+      "tags": ["React", "Vite", "Tailwind"]
+    },
+    {
+      "name": "Advanced-Calculator",
+      "url": "https://github.com/vipin-dev3/Advanced-Calculator",
+      "description": "OmniCalc Pro v2.0 scientific, bitwise, EMI analyzer & 2D graphing suite.",
+      "language": "TypeScript",
+      "languageColor": "#3178C6",
+      "tags": ["TypeScript", "Canvas", "Math"]
+    },
+    {
+      "name": "HubSpace",
+      "url": "https://github.com/vipin-dev3/HubSpace",
+      "description": "Glassmorphic developer tools directory powered by instant Fuse.js search.",
+      "language": "JavaScript",
+      "languageColor": "#F7DF1E",
+      "tags": ["React", "Fuse.js", "UI"]
+    },
+    {
+      "name": "PetPulse",
+      "url": "https://github.com/vipin-dev3/PetPulse",
+      "description": "Pet health passport, vaccination tracker & Emergency Collar QR simulator.",
+      "language": "JavaScript",
+      "languageColor": "#F7DF1E",
+      "tags": ["React", "QR", "HealthTech"]
+    }
+  ],
+  "links": [
+    {
+      "label": "Portfolio",
+      "url": "https://portfolio-vipin.onrender.com/",
+      "slug": "vercel",
+      "customIcon": "globe"
+    },
+    {
+      "label": "GitHub",
+      "url": "https://github.com/vipin-dev3",
+      "slug": "github"
+    },
+    {
+      "label": "LinkedIn",
+      "url": "https://www.linkedin.com/in/vipinbb/",
+      "slug": "linkedin",
+      "customIcon": "linkedin"
+    },
+    {
+      "label": "Email",
+      "url": "mailto:vipinbb1999@gmail.com",
+      "slug": "gmail"
+    }
+  ]
+}

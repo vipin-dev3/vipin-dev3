@@ -36,7 +36,13 @@ export async function buildPhotoMosaic(imagePath, cropOptions = {}) {
 
   let pipeline = sharp(imagePath).rotate();
 
-  if (cropOptions.focus === 'appa') {
+  if (cropOptions.focus === 'appa-full') {
+    // Full-height square frame covering sky clouds, mountains, ice plain, and Aang & Appa edge-to-edge
+    const squareSize = Math.min(width, height);
+    const left = Math.max(0, Math.min(width - squareSize, Math.round((width - squareSize) * 0.62)));
+    const top = Math.max(0, Math.round((height - squareSize) / 2));
+    pipeline = pipeline.extract({ left, top, width: squareSize, height: squareSize });
+  } else if (cropOptions.focus === 'appa') {
     const squareSize = Math.round(Math.min(width, height) * 0.68);
     const left = Math.max(0, Math.min(width - squareSize, Math.round(width * 0.36)));
     const top = Math.max(0, Math.min(height - squareSize, Math.round(height * 0.44)));

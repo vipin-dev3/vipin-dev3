@@ -230,37 +230,43 @@ async function renderHeaderCard(config, mosaic, mode) {
   const W = 1280;
   const H = 420;
 
-  // Left: 40x40 rounded squares portrait mosaic
+  // Left: 40x40 rounded squares colorful portrait mosaic (clean borderless integration)
   const cell = 9;
-  const sq = 7.4;
-  const startX = 38;
+  const sq = 7.5;
+  const startX = 42;
   const startY = 30;
   let mosaicRects = '';
 
+  const useColorful = config.avatarCrop?.colorful !== false;
+
   for (let r = 0; r < 40; r += 1) {
     for (let c = 0; c < 40; c += 1) {
-      const bin = mosaic[r][c];
+      const pixel = mosaic[r][c];
+      const bin = typeof pixel === 'number' ? pixel : pixel.bin;
       let fill = p.levels[0];
       let isFg = false;
       if (bin > 0) {
         isFg = true;
-        // Invert tonal lookup between light and dark so portrait contrasts properly on both cards
-        const shadeIdx = mode === 'light' ? 7 - bin : bin - 1;
-        fill = p.photoShades[Math.max(0, Math.min(6, shadeIdx))];
+        if (useColorful && typeof pixel === 'object' && pixel.color) {
+          fill = pixel.color;
+        } else {
+          const shadeIdx = mode === 'light' ? 7 - bin : bin - 1;
+          fill = p.photoShades[Math.max(0, Math.min(6, shadeIdx))];
+        }
       }
       const x = startX + c * cell;
       const y = startY + r * cell;
       const delay = ((r + c) * 0.022).toFixed(2);
       const cls = isFg ? 'px-fg' : 'px-bg';
-      mosaicRects += `<rect class="${cls}" x="${x}" y="${y}" width="${sq}" height="${sq}" rx="1.6" fill="${fill}" style="animation-delay:${delay}s"/>`;
+      mosaicRects += `<rect class="${cls}" x="${x}" y="${y}" width="${sq}" height="${sq}" rx="1.7" fill="${fill}" style="animation-delay:${delay}s"/>`;
     }
   }
 
   // Right: 5x7 pixel font name on contribution grid
   const { grid, cols, rows } = buildPixelTextGrid(config.headerName, 45, 9);
-  const gStartX = 434;
-  const gStartY = 82;
-  const gCell = Math.min(17, Math.floor(800 / cols));
+  const gStartX = 442;
+  const gStartY = 46;
+  const gCell = Math.min(17.4, Math.floor(796 / cols));
   const gSq = +(gCell - 2.6).toFixed(1);
   let nameRects = '';
 
@@ -282,9 +288,8 @@ async function renderHeaderCard(config, mosaic, mode) {
   }
 
   const gridWidth = cols * gCell;
-  const tagText = `● GITHUB PROFILE // @${config.username}`;
   const roleText = config.role;
-  const locText = `${config.location}  •  12s LOOP`;
+  const locText = config.location;
 
   const styles = `
     .px-fg, .px-bg {
@@ -343,13 +348,8 @@ async function renderHeaderCard(config, mosaic, mode) {
       </linearGradient>
     </defs>
 
-    <!-- Portrait 40x40 Matrix -->
-    <rect x="${startX - 8}" y="${startY - 8}" width="374" height="374" rx="12" fill="${p.tileBg}" stroke="${p.border}" stroke-width="1"/>
+    <!-- Portrait 40x40 Colorful Matrix -->
     ${mosaicRects}
-
-    <!-- Top Handle Pill -->
-    <rect x="${gStartX}" y="30" width="320" height="30" rx="8" fill="${p.badgeBg}" stroke="${p.border}" stroke-width="1"/>
-    <text x="${gStartX + 14}" y="49" font-size="12.5" font-weight="700" fill="${p.text}">${esc(tagText)}</text>
 
     <!-- 5x7 Pixel Name Grid + Soft Sheen Sweep -->
     <g clip-path="url(#nameClip)">
@@ -358,18 +358,12 @@ async function renderHeaderCard(config, mosaic, mode) {
     </g>
 
     <!-- Role & Location -->
-    <text x="${gStartX}" y="278" font-size="20" font-weight="700" fill="${p.text}">${esc(roleText)}</text>
-    <rect x="${gStartX}" y="298" width="800" height="2" fill="${p.border}"/>
+    <text x="${gStartX}" y="278" font-size="21" font-weight="700" fill="${p.text}">${esc(roleText)}</text>
 
-    <g transform="translate(${gStartX}, 324)">
-      <rect x="0" y="0" width="12" height="12" rx="3" fill="${p.accent}"/>
-      <rect x="16" y="0" width="12" height="12" rx="3" fill="${p.levels[2]}"/>
-      <rect x="32" y="0" width="12" height="12" rx="3" fill="${p.levels[1]}"/>
-      <text x="58" y="11" font-size="14" font-weight="400" fill="${p.muted}">${esc(locText)}</text>
+    <g transform="translate(${gStartX}, 310)">
+      <rect x="0" y="2" width="11" height="11" rx="2.5" fill="${p.accent}"/>
+      <text x="22" y="13" font-size="15.5" font-weight="400" fill="${p.muted}">${esc(locText)}</text>
     </g>
-
-    <rect x="${gStartX}" y="356" width="210" height="32" rx="8" fill="${p.badgeBg}" stroke="${p.border}" stroke-width="1"/>
-    <text x="${gStartX + 14}" y="376" font-size="12" font-weight="700" fill="${p.accent}">STATUS: OPEN FOR ROLES</text>
   `;
 
   return wrapSvg({
@@ -377,7 +371,7 @@ async function renderHeaderCard(config, mosaic, mode) {
     height: H,
     title: `${config.headerName} — GitHub Header Card`,
     desc: `${roleText} in ${config.location}`,
-    textForFont: `${tagText}${roleText}${locText}STATUS: OPEN FOR ROLES`,
+    textForFont: `${roleText}${locText}`,
     styles,
     body,
   });
@@ -489,7 +483,7 @@ async function renderStackCard(config, mode) {
     tilesMarkup += `
       <g class="stack-tile" style="animation-delay:${delay}s">
         <rect x="${x}" y="${y}" width="${tileW}" height="${tileH}" rx="12" fill="${p.tileBg}" stroke="${p.border}" stroke-width="1.5"/>
-        ${renderIconSvg(tool.slug, tool.customIcon, x + tileW / 2 - 15, y + 18, 30, p.accent)}
+        ${renderIconSvg(tool.slug, tool.customIcon, x + tileW / 2 - 15, y + 18, 30, mode === 'dark' ? p.levels[4] : p.accent)}
         <text x="${x + tileW / 2}" y="${y + 72}" font-size="12.5" font-weight="700" text-anchor="middle" fill="${p.text}">${esc(tool.name)}</text>
       </g>
     `;

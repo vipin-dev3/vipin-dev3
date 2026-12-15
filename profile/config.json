@@ -5,8 +5,9 @@
   "location": "Karnataka, India",
   "avatar": "profile/avatar.jpg",
   "avatarCrop": {
-    "focus": "appa",
-    "backgroundRemoval": true
+    "focus": "face",
+    "backgroundRemoval": true,
+    "colorful": true
   },
   "accent": "blue",
   "about": [

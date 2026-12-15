@@ -1,9 +1,33 @@
 import sharp from 'sharp';
 
+function clampByte(n) {
+  return Math.max(0, Math.min(255, Math.round(n)));
+}
+
+function rgbToHex(r, g, b) {
+  return (
+    '#' +
+    [clampByte(r), clampByte(g), clampByte(b)]
+      .map((v) => v.toString(16).padStart(2, '0'))
+      .join('')
+  );
+}
+
+/**
+ * Enhances RGB slightly so pixel-mosaic portraits stay vivid and readable on both light and dark backgrounds.
+ */
+function boostColor(r, g, b, saturationBoost = 1.18) {
+  const avg = (r + g + b) / 3;
+  const nr = avg + (r - avg) * saturationBoost;
+  const ng = avg + (g - avg) * saturationBoost;
+  const nb = avg + (b - avg) * saturationBoost;
+  return rgbToHex(nr, ng, nb);
+}
+
 /**
  * Loads the configured avatar photo, crops cleanly around the subject, resizes to 40x40,
- * suppresses uniform outer background pixels into shade 0 (empty squares), and quantizes
- * foreground luminance into 7 tonal levels (1..7).
+ * suppresses uniform outer background pixels into shade 0 (empty squares), and returns both
+ * tonal shades (1..7) and vibrant RGB hex colors per pixel.
  */
 export async function buildPhotoMosaic(imagePath, cropOptions = {}) {
   const meta = await sharp(imagePath).metadata();
@@ -13,16 +37,15 @@ export async function buildPhotoMosaic(imagePath, cropOptions = {}) {
   let pipeline = sharp(imagePath).rotate();
 
   if (cropOptions.focus === 'appa') {
-    // Frame Appa & Aang + mountains prominently from the 16:9 landscape artwork
     const squareSize = Math.round(Math.min(width, height) * 0.68);
     const left = Math.max(0, Math.min(width - squareSize, Math.round(width * 0.36)));
     const top = Math.max(0, Math.min(height - squareSize, Math.round(height * 0.44)));
     pipeline = pipeline.extract({ left, top, width: squareSize, height: squareSize });
   } else {
-    // Portrait crop centered slightly upward to capture head, eyes, and collar cleanly
-    const size = Math.min(width, height);
-    const left = Math.round((width - size) / 2);
-    const top = Math.max(0, Math.min(height - size, Math.round((height - size) * 0.45)));
+    // Frame Vipin's head, face, beard, and collar tightly (slightly higher than dead center)
+    const size = Math.round(Math.min(width, height) * 0.92);
+    const left = Math.max(0, Math.round((width - size) / 2));
+    const top = Math.max(0, Math.min(height - size, Math.round((height - size) * 0.52)));
     pipeline = pipeline.extract({ left, top, width: size, height: size });
   }
 
@@ -45,7 +68,7 @@ export async function buildPhotoMosaic(imagePath, cropOptions = {}) {
   );
 
   // Connected-component background detection starting from top/left/right border pixels
-  // so interior face/fur highlights are never erased.
+  // so interior face highlights are never erased.
   const isBg = Array.from({ length: GRID }, () => Array(GRID).fill(false));
   if (cropOptions.backgroundRemoval !== false) {
     const borderSamples = [];
@@ -64,28 +87,37 @@ export async function buildPhotoMosaic(imagePath, cropOptions = {}) {
     avgBg.g /= borderSamples.length;
     avgBg.b /= borderSamples.length;
 
-    const colorDist = (a, b) =>
-      Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b);
+    const colorDist = (a, b) => Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b);
 
     const queue = [];
     const enqueue = (r, c, parent = avgBg) => {
       if (r < 0 || r >= GRID || c < 0 || c >= GRID || isBg[r][c]) return;
+      // Protect inner face ellipse + lower shoulders so skin highlights are never erased
+      const dx = (c - 20) / 7.2;
+      const dy = (r - 22) / 10.5;
+      const inProtectedFace =
+        cropOptions.focus !== 'appa' && (dx * dx + dy * dy <= 1 || (r >= 34 && c >= 12 && c <= 28));
+      if (inProtectedFace) return;
+
       const p = pixels[r][c];
       const distAvg = colorDist(p, avgBg);
       const distParent = colorDist(p, parent);
-      const maxDist = cropOptions.focus === 'appa' ? 42 : 76;
-      const minLum = cropOptions.focus === 'appa' ? 120 : 90;
+      const isFoliageBokeh = p.g > p.b + 28 && p.r > p.b + 24 && p.lum > 95;
+      const maxDist = cropOptions.focus === 'appa' ? 42 : 72;
+      const minLum = cropOptions.focus === 'appa' ? 120 : 92;
       const outsideCenterSubject =
-        cropOptions.focus === 'appa' ? r < 14 || c < 6 || c > 35 : r < 10 || c < 9 || c > 31;
-      // Flood smooth outer sky/bokeh regions without cutting into inner face or Appa fur
-      if ((distAvg <= maxDist || (outsideCenterSubject && distParent <= 26)) && p.lum > minLum) {
+        cropOptions.focus === 'appa' ? r < 14 || c < 6 || c > 35 : r < 11 || c < 11 || c > 28;
+      if (
+        (isFoliageBokeh || distAvg <= maxDist || (outsideCenterSubject && distParent <= 30)) &&
+        p.lum > minLum
+      ) {
         isBg[r][c] = true;
         queue.push([r, c]);
       }
     };
 
     for (let c = 0; c < GRID; c += 1) enqueue(0, c);
-    for (let r = 0; r < Math.floor(GRID * 0.72); r += 1) {
+    for (let r = 0; r < Math.floor(GRID * 0.75); r += 1) {
       enqueue(r, 0);
       enqueue(r, GRID - 1);
     }
@@ -112,13 +144,16 @@ export async function buildPhotoMosaic(imagePath, cropOptions = {}) {
   const highLum = fgLums[Math.floor(fgLums.length * 0.96)] ?? 255;
   const span = Math.max(1, highLum - lowLum);
 
-  // Return 40x40 matrix: 0 = empty background square, 1..7 = darkest..brightest tonal bin
   return Array.from({ length: GRID }, (_, r) =>
     Array.from({ length: GRID }, (_, c) => {
-      if (isBg[r][c]) return 0;
-      const norm = Math.max(0, Math.min(1, (pixels[r][c].lum - lowLum) / span));
-      // 1 (darkest pixel) .. 7 (brightest pixel)
-      return Math.min(7, Math.max(1, Math.floor(norm * 6.999) + 1));
+      if (isBg[r][c]) return { bin: 0, color: null };
+      const px = pixels[r][c];
+      const norm = Math.max(0, Math.min(1, (px.lum - lowLum) / span));
+      const bin = Math.min(7, Math.max(1, Math.floor(norm * 6.999) + 1));
+      return {
+        bin,
+        color: boostColor(px.r, px.g, px.b, 1.2),
+      };
     })
   );
 }

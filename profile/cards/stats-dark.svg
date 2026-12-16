@@ -85,32 +85,32 @@
     
     <text x="28" y="38" fill="#818cf8" font-size="10.5" font-weight="700" letter-spacing="1.2" class="mono">• GRAPHQL TELEMETRY</text>
     <text x="28" y="68" fill="#f8fafc" font-size="21" font-weight="800" letter-spacing="0.9" class="orb">GITHUB STATS.</text>
-    <rect x="498" y="28" width="104" height="22" rx="6" fill="#18223a" stroke="#25314d"/><text x="550" y="43" text-anchor="middle" fill="#f59e0b" font-size="10" font-weight="700" class="mono">SAMPLE DATA</text>
+    <rect x="518" y="28" width="84" height="22" rx="6" fill="rgba(34, 197, 94, 0.14)" stroke="rgba(74, 222, 128, 0.30)"/><text x="560" y="43" text-anchor="middle" fill="#4ade80" font-size="10" font-weight="700" class="mono">LIVE API</text>
     
         <text x="28" y="114" fill="#94a3b8" font-size="11.5" font-weight="700" letter-spacing="0.8" class="mono">COMMITS (1YR)</text>
         <rect x="184" y="101" width="330" height="16" rx="5" fill="#18223a" stroke="#1b253d"/>
-        <rect x="184" y="101" width="330" height="16" rx="5" fill="#818cf8"/>
-        <text x="602" y="115" text-anchor="end" fill="#f8fafc" font-size="16" font-weight="800" class="orb">342</text>
+        <rect x="184" y="101" width="NaN" height="16" rx="5" fill="#818cf8"/>
+        <text x="602" y="115" text-anchor="end" fill="#f8fafc" font-size="16" font-weight="800" class="orb">491</text>
       
         <text x="28" y="154" fill="#94a3b8" font-size="11.5" font-weight="700" letter-spacing="0.8" class="mono">PULL REQUESTS</text>
         <rect x="184" y="141" width="330" height="16" rx="5" fill="#18223a" stroke="#1b253d"/>
-        <rect x="184" y="141" width="166" height="16" rx="5" fill="#22d3ee"/>
-        <text x="602" y="155" text-anchor="end" fill="#f8fafc" font-size="16" font-weight="800" class="orb">18</text>
+        <rect x="184" y="141" width="NaN" height="16" rx="5" fill="#22d3ee"/>
+        <text x="602" y="155" text-anchor="end" fill="#f8fafc" font-size="16" font-weight="800" class="orb">undefined</text>
       
         <text x="28" y="194" fill="#94a3b8" font-size="11.5" font-weight="700" letter-spacing="0.8" class="mono">ISSUES</text>
         <rect x="184" y="181" width="330" height="16" rx="5" fill="#18223a" stroke="#1b253d"/>
-        <rect x="184" y="181" width="153" height="16" rx="5" fill="#4ade80"/>
-        <text x="602" y="195" text-anchor="end" fill="#f8fafc" font-size="16" font-weight="800" class="orb">14</text>
+        <rect x="184" y="181" width="13" height="16" rx="5" fill="#4ade80"/>
+        <text x="602" y="195" text-anchor="end" fill="#f8fafc" font-size="16" font-weight="800" class="orb">0</text>
       
         <text x="28" y="234" fill="#94a3b8" font-size="11.5" font-weight="700" letter-spacing="0.8" class="mono">STARS EARNED</text>
         <rect x="184" y="221" width="330" height="16" rx="5" fill="#18223a" stroke="#1b253d"/>
-        <rect x="184" y="221" width="182" height="16" rx="5" fill="#f59e0b"/>
-        <text x="602" y="235" text-anchor="end" fill="#f8fafc" font-size="16" font-weight="800" class="orb">24</text>
+        <rect x="184" y="221" width="NaN" height="16" rx="5" fill="#f59e0b"/>
+        <text x="602" y="235" text-anchor="end" fill="#f8fafc" font-size="16" font-weight="800" class="orb">1</text>
       
         <text x="28" y="274" fill="#94a3b8" font-size="11.5" font-weight="700" letter-spacing="0.8" class="mono">PUBLIC REPOS</text>
         <rect x="184" y="261" width="330" height="16" rx="5" fill="#18223a" stroke="#1b253d"/>
-        <rect x="184" y="261" width="160" height="16" rx="5" fill="#6366f1"/>
-        <text x="602" y="275" text-anchor="end" fill="#f8fafc" font-size="16" font-weight="800" class="orb">16</text>
+        <rect x="184" y="261" width="NaN" height="16" rx="5" fill="#6366f1"/>
+        <text x="602" y="275" text-anchor="end" fill="#f8fafc" font-size="16" font-weight="800" class="orb">14</text>
       
   
     <rect x="0" y="0" width="160" height="2" fill="#818cf8" class="sweep-line" opacity="0.65"/>

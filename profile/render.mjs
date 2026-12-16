@@ -1,62 +1,38 @@
 /**
- * Animated SVG Profile Card Renderer & README Generator.
- * Pure Node.js ES module (no framework). Generates light & dark SVGs for all 9 profile sections,
- * embeds subsetted JetBrains Mono WOFF2 base64 fonts per card, validates every SVG,
- * writes README.md with <picture> prefers-color-scheme tags, and builds a local preview.html.
+ * Renders the Portfolio-VIPIN themed GitHub Profile README & dual-mode (dark/light) animated SVGs.
+ * Combines Portfolio typography (Orbitron, JetBrains Mono, Plus Jakarta Sans) & glassmorphism UI
+ * with all 8 production projects, 6 verified skill badges/certifications, experience, education,
+ * and live GitHub GraphQL telemetry.
  */
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getPalette } from './lib/palette.mjs';
-import { buildPhotoMosaic } from './lib/photoMosaic.mjs';
-import { buildPixelTextGrid } from './lib/pixelFont.mjs';
 import { buildEmbeddedFontCss } from './lib/fontSubset.mjs';
-import { renderIconSvg } from './lib/icons.mjs';
+import { getTheme } from './lib/palette.mjs';
+import { getBrandTint, renderIconSvg } from './lib/icons.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const ROOT_DIR = path.resolve(__dirname, '..');
+const rootDir = path.resolve(__dirname, '..');
+const configPath = path.join(__dirname, 'config.json');
+const githubDataPath = path.join(__dirname, 'data', 'github.json');
+const cardsDir = path.join(__dirname, 'cards');
 
-function parseArgs(argv) {
-  const args = {
-    config: path.join(__dirname, 'config.json'),
-    outDir: path.join(__dirname, 'cards'),
-    readmePath: path.join(ROOT_DIR, 'README.md'),
-    previewPath: path.join(__dirname, 'preview.html'),
-    cardRelPrefix: 'profile/cards',
-  };
-  for (let i = 0; i < argv.length; i += 1) {
-    if (argv[i] === '--config' && argv[i + 1]) args.config = path.resolve(argv[++i]);
-    else if (argv[i] === '--out' && argv[i + 1]) args.outDir = path.resolve(argv[++i]);
-    else if (argv[i] === '--readme' && argv[i + 1]) args.readmePath = path.resolve(argv[++i]);
-    else if (argv[i] === '--preview' && argv[i + 1]) args.previewPath = path.resolve(argv[++i]);
-    else if (argv[i] === '--prefix' && argv[i + 1]) args.cardRelPrefix = argv[++i];
-  }
-  return args;
-}
+const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
 
 function esc(value) {
   return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
 }
 
-function shortHash(text) {
-  return crypto.createHash('sha256').update(String(text)).digest('hex').slice(0, 7);
-}
-
-function seededUnit(seed) {
-  const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
-  return x - Math.floor(x);
-}
-
-function wrapText(text, maxChars = 42, maxLines = 2) {
+function wrapLines(text, maxChars, maxLines = 2) {
   const words = String(text || '').trim().split(/\s+/);
   const lines = [];
   let current = '';
+
   for (const word of words) {
     const candidate = current ? `${current} ${word}` : word;
     if (candidate.length <= maxChars) {
@@ -64,54 +40,61 @@ function wrapText(text, maxChars = 42, maxLines = 2) {
     } else {
       if (current) lines.push(current);
       current = word;
-      if (lines.length === maxLines - 1) break;
+      if (lines.length === maxLines - 1) {
+        // pack remaining or clamp neatly on last line
+      }
     }
   }
-  if (current && lines.length < maxLines) {
-    lines.push(current);
-  }
-  if (lines.length === maxLines && words.join(' ').length > lines.join(' ').length) {
-    const last = lines[maxLines - 1];
-    lines[maxLines - 1] = last.length > maxChars - 3 ? `${last.slice(0, maxChars - 3)}...` : `${last}...`;
+  if (current) lines.push(current);
+
+  if (lines.length > maxLines) {
+    const kept = lines.slice(0, maxLines);
+    const tail = kept[maxLines - 1];
+    kept[maxLines - 1] =
+      tail.length > maxChars - 3 ? `${tail.slice(0, maxChars - 3).trim()}...` : `${tail}...`;
+    return kept;
   }
   return lines;
 }
 
-function formatShortDate(isoDate) {
-  if (!isoDate) return 'N/A';
-  const d = new Date(`${isoDate}T00:00:00Z`);
-  if (Number.isNaN(d.getTime())) return isoDate;
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-}
-
 function buildSampleGithubData(username) {
-  const totalWeeks = 53;
-  const start = new Date(Date.UTC(2025, 11, 14));
+  const end = new Date('2026-12-15T00:00:00Z');
+  const start = new Date(end);
+  start.setUTCDate(start.getUTCDate() - 52 * 7 - 6);
   const weeks = [];
+  let cursor = new Date(start);
   let total = 0;
 
-  for (let w = 0; w < totalWeeks; w += 1) {
+  for (let w = 0; w < 53; w += 1) {
     const days = [];
     for (let d = 0; d < 7; d += 1) {
-      const date = new Date(start.getTime() + (w * 7 + d) * 86400000);
-      const iso = date.toISOString().slice(0, 10);
-      const isStreakBand = w >= 26 && w <= 29;
-      const r = seededUnit(w * 7 + d + 17);
+      const iso = cursor.toISOString().slice(0, 10);
+      const seed = (w * 11 + d * 17 + 5) % 23;
+      const inStreak = w >= 24 && w <= 28;
       let count = 0;
-      if (isStreakBand) count = 2 + Math.floor(r * 6);
-      else if (r > 0.42) count = Math.floor((r - 0.35) * 9);
+      if (cursor <= end) {
+        if (inStreak) count = 3 + ((w + d) % 6);
+        else if (seed < 9) count = 0;
+        else if (seed < 14) count = 1 + (seed % 3);
+        else if (seed < 19) count = 4 + (seed % 4);
+        else count = 7 + (seed % 5);
+      }
       total += count;
-      const level =
-        count === 0
-          ? 'NONE'
-          : count <= 2
-            ? 'FIRST_QUARTILE'
-            : count <= 4
-              ? 'SECOND_QUARTILE'
-              : count <= 6
-                ? 'THIRD_QUARTILE'
-                : 'FOURTH_QUARTILE';
-      days.push({ date: iso, contributionCount: count, contributionLevel: level });
+      days.push({
+        date: iso,
+        contributionCount: count,
+        contributionLevel:
+          count === 0
+            ? 'NONE'
+            : count <= 2
+              ? 'FIRST_QUARTILE'
+              : count <= 5
+                ? 'SECOND_QUARTILE'
+                : count <= 8
+                  ? 'THIRD_QUARTILE'
+                  : 'FOURTH_QUARTILE',
+      });
+      cursor.setUTCDate(cursor.getUTCDate() + 1);
     }
     weeks.push({ contributionDays: days });
   }
@@ -119,1090 +102,1050 @@ function buildSampleGithubData(username) {
   return {
     isSample: true,
     username,
-    followers: 12,
     stats: {
-      commits: 248,
-      prs: 19,
+      commits: 342,
+      pullRequests: 18,
       issues: 14,
-      stars: 16,
-      repos: 11,
+      stars: 24,
+      repos: 16,
+      totalContributions: total,
     },
     languages: [
-      { name: 'JavaScript', color: '#F7DF1E', size: 46000 },
-      { name: 'Dart', color: '#00B4AB', size: 22000 },
-      { name: 'TypeScript', color: '#3178C6', size: 15000 },
-      { name: 'Python', color: '#3572A5', size: 11000 },
-      { name: 'CSS', color: '#563D7C', size: 6000 },
+      { name: 'JavaScript', color: '#F7DF1E', percent: 38, size: 38000 },
+      { name: 'Dart', color: '#00B4AB', percent: 24, size: 24000 },
+      { name: 'Python', color: '#3572A5', percent: 18, size: 18000 },
+      { name: 'TypeScript', color: '#3178C6', percent: 12, size: 12000 },
+      { name: 'HTML / CSS', color: '#E34C26', percent: 8, size: 8000 },
     ],
-    calendar: {
-      totalContributions: total,
-      weeks,
-      longestStreak: {
-        count: 28,
-        start: weeks[26].contributionDays[0].date,
-        end: weeks[29].contributionDays[6].date,
-      },
-      currentStreak: {
-        count: 4,
-        start: weeks[52].contributionDays[3].date,
-        end: weeks[52].contributionDays[6].date,
-      },
+    calendar: { totalContributions: total, weeks },
+    streaks: {
+      current: { count: 9, start: '2026-12-07', end: '2026-12-15' },
+      longest: { count: 35, start: '2026-06-14', end: '2026-07-18' },
     },
   };
 }
 
-function loadGithubData(username) {
-  const jsonPath = path.join(__dirname, 'data', 'github.json');
-  if (!fs.existsSync(jsonPath)) {
-    return buildSampleGithubData(username);
+function loadGithubData() {
+  if (fs.existsSync(githubDataPath)) {
+    const raw = JSON.parse(fs.readFileSync(githubDataPath, 'utf8'));
+    return { ...raw, isSample: false };
   }
-  const raw = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
-  return { ...raw, isSample: false };
+  return buildSampleGithubData(config.username);
 }
 
-async function wrapSvg({ width, height, title, desc, textForFont, styles, body }) {
-  const fontCss = await buildEmbeddedFontCss(textForFont);
-  const svg = `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="title desc">
-  <title id="title">${esc(title)}</title>
-  <desc id="desc">${esc(desc)}</desc>
-  <style>
-    ${fontCss}
-    svg {
-      font-family: 'JetBrains Mono', monospace;
-    }
-    .mono {
-      font-family: 'JetBrains Mono', monospace;
-    }
-    ${styles}
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after {
-        animation: none !important;
-        transition: none !important;
+function fmtDateRange(streak) {
+  if (!streak || !streak.count || !streak.start || !streak.end) return 'No active streak';
+  const fmt = (iso) => {
+    const [y, m, d] = iso.split('-').map(Number);
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return `${months[m - 1]} ${d}, ${y}`;
+  };
+  return `${fmt(streak.start)} – ${fmt(streak.end)}`;
+}
+
+async function wrapCardSvg({ id, width, height, mode, usedText, fontFamilies, extraCss = '', body }) {
+  const t = getTheme(mode);
+  const fontCss = await buildEmbeddedFontCss(usedText, fontFamilies);
+  const gridId = `grid-${id}-${mode}`;
+  const glowA = `glowA-${id}-${mode}`;
+  const glowB = `glowB-${id}-${mode}`;
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(id)}">
+  <defs>
+    <pattern id="${gridId}" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="${t.gridLine}" stroke-width="1"/>
+    </pattern>
+    <radialGradient id="${glowA}" cx="50%" cy="15%" r="65%">
+      <stop offset="0%" stop-color="${t.glowPrimary}"/>
+      <stop offset="100%" stop-color="${t.bg}" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="${glowB}" cx="15%" cy="85%" r="55%">
+      <stop offset="0%" stop-color="${t.glowCyan}"/>
+      <stop offset="100%" stop-color="${t.bg}" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="clip-${id}-${mode}">
+      <rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="16"/>
+    </clipPath>
+    <style>
+      ${fontCss}
+      .orb { font-family: 'Orbitron', sans-serif; }
+      .mono { font-family: 'JetBrains Mono', monospace; }
+      .sans { font-family: 'Plus Jakarta Sans', sans-serif; }
+      @keyframes pulseDot {
+        0%, 100% { opacity: 1; transform: scale(1); }
+        50% { opacity: 0.45; transform: scale(0.86); }
       }
-    }
-  </style>
-  ${body}
-</svg>`;
-
-  validateSvg(svg, title);
-  return svg;
-}
-
-function validateSvg(svg, label) {
-  if (!svg.includes('<svg') || !svg.trim().endsWith('</svg>')) {
-    throw new Error(`Invalid SVG structure for ${label}`);
-  }
-  if (/<script/i.test(svg)) {
-    throw new Error(`Disallowed <script> found in ${label}`);
-  }
-  if (/url\((['"])?https?:/i.test(svg)) {
-    throw new Error(`External asset URL found in ${label}`);
-  }
-  if (!svg.includes('data:font/woff2;base64,')) {
-    throw new Error(`Missing embedded JetBrains Mono base64 font in ${label}`);
-  }
-  if (!svg.includes('prefers-reduced-motion')) {
-    throw new Error(`Missing prefers-reduced-motion support in ${label}`);
-  }
-}
-
-function cardFrame(width, height, p, extra = '') {
-  return `
-    <rect x="1" y="1" width="${width - 2}" height="${height - 2}" rx="16" fill="${p.cardBg}" stroke="${p.border}" stroke-width="2"/>
-    ${extra}
-  `;
-}
-
-function sampleBadge(x, y, p) {
-  return `
-    <g>
-      <rect x="${x}" y="${y}" width="104" height="22" rx="6" fill="${p.badgeBg}" stroke="${p.border}" stroke-width="1"/>
-      <circle cx="${x + 13}" cy="${y + 11}" r="3.5" fill="${p.accent}"/>
-      <text x="${x + 23}" y="${y + 15}" font-size="10.5" font-weight="700" fill="${p.muted}">Sample data</text>
-    </g>
-  `;
-}
-
-// 1. HEADER CARD (1280x420)
-async function renderHeaderCard(config, mosaic, mode) {
-  const p = getPalette(config.accent, mode);
-  const W = 1280;
-  const H = 420;
-
-  // Left: 40x40 rounded squares colorful portrait mosaic (clean borderless integration)
-  const cell = 9;
-  const sq = 7.5;
-  const startX = 42;
-  const startY = 30;
-  let mosaicRects = '';
-
-  const useColorful = config.avatarCrop?.colorful !== false;
-
-  for (let r = 0; r < 40; r += 1) {
-    for (let c = 0; c < 40; c += 1) {
-      const pixel = mosaic[r][c];
-      const bin = typeof pixel === 'number' ? pixel : pixel.bin;
-      let fill = p.levels[0];
-      let isFg = false;
-      if (bin > 0) {
-        isFg = true;
-        if (useColorful && typeof pixel === 'object' && pixel.color) {
-          fill = pixel.color;
-        } else {
-          const shadeIdx = mode === 'light' ? 7 - bin : bin - 1;
-          fill = p.photoShades[Math.max(0, Math.min(6, shadeIdx))];
-        }
+      @keyframes blinkCursor {
+        0%, 49% { opacity: 1; }
+        50%, 100% { opacity: 0.15; }
       }
-      const x = startX + c * cell;
-      const y = startY + r * cell;
-      const delay = ((r + c) * 0.022).toFixed(2);
-      const cls = isFg ? 'px-fg' : 'px-bg';
-      mosaicRects += `<rect class="${cls}" x="${x}" y="${y}" width="${sq}" height="${sq}" rx="1.7" fill="${fill}" style="animation-delay:${delay}s"/>`;
-    }
-  }
-
-  // Right: 5x7 pixel font name on contribution grid
-  const { grid, cols, rows } = buildPixelTextGrid(config.headerName, 45, 9);
-  const gStartX = 442;
-  const gStartY = 46;
-  const gCell = Math.min(17.4, Math.floor(796 / cols));
-  const gSq = +(gCell - 2.6).toFixed(1);
-  let nameRects = '';
-
-  for (let r = 0; r < rows; r += 1) {
-    for (let c = 0; c < cols; c += 1) {
-      const isLit = grid[r][c];
-      const seedShade = seededUnit(r * 53 + c * 17 + 5);
-      const idleFill = seedShade > 0.72 ? p.levels[1] : p.levels[0];
-      const x = gStartX + c * gCell;
-      const y = gStartY + r * gCell;
-      const delay = (c * 0.032 + r * 0.015).toFixed(2);
-      if (isLit) {
-        nameRects += `<rect class="name-idle" x="${x}" y="${y}" width="${gSq}" height="${gSq}" rx="2.8" fill="${idleFill}"/>`;
-        nameRects += `<rect class="name-lit" x="${x}" y="${y}" width="${gSq}" height="${gSq}" rx="2.8" fill="${p.accent}" style="animation-delay:${delay}s"/>`;
-      } else {
-        nameRects += `<rect class="name-bg" x="${x}" y="${y}" width="${gSq}" height="${gSq}" rx="2.8" fill="${idleFill}" style="animation-delay:${(seededUnit(r * 13 + c) * 1.4).toFixed(2)}s"/>`;
+      @keyframes sweepBar {
+        0% { transform: translateX(-180px); opacity: 0; }
+        25% { opacity: 0.85; }
+        75% { opacity: 0.85; }
+        100% { transform: translateX(${width}px); opacity: 0; }
       }
-    }
-  }
+      @keyframes tilePulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.72; }
+      }
+      .dot-pulse { animation: pulseDot 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+      .cursor-blink { animation: blinkCursor 1.1s steps(1, end) infinite; }
+      .sweep-line { animation: sweepBar 6.5s ease-in-out infinite; }
+      @media (prefers-reduced-motion: reduce) {
+        * { animation: none !important; transition: none !important; }
+      }
+      ${extraCss}
+    </style>
+  </defs>
+  <g clip-path="url(#clip-${id}-${mode})">
+    <rect width="${width}" height="${height}" fill="${t.bg}"/>
+    <rect width="${width}" height="${height}" fill="url(#${gridId})"/>
+    <rect width="${width}" height="${height}" fill="url(#${glowA})"/>
+    <rect width="${width}" height="${height}" fill="url(#${glowB})"/>
+    ${body}
+    <rect x="0" y="0" width="160" height="2" fill="${t.brandSoft}" class="sweep-line" opacity="0.65"/>
+  </g>
+  <rect x="0.75" y="0.75" width="${width - 1.5}" height="${height - 1.5}" rx="16" fill="none" stroke="${t.border}" stroke-width="1.25"/>
+</svg>\n`;
+}
 
-  const gridWidth = cols * gCell;
-  const roleText = config.role;
-  const locText = config.location;
+// ============================================================================
+// 1. HERO CARD (1280 x 430) — Mirrors Hero.jsx + engineer.config.ts
+// ============================================================================
+async function renderHeroCard(mode) {
+  const t = getTheme(mode);
+  const bioLines = wrapLines(config.bio, 64, 3);
+  const m = config.metrics;
 
-  const styles = `
-    .px-fg, .px-bg {
-      transform-box: fill-box;
-      transform-origin: center;
-    }
-    .px-fg {
-      animation: mosaicPop 12s ease-in-out infinite;
-    }
-    .name-lit {
-      transform-box: fill-box;
-      transform-origin: center;
-      animation: namePulse 12s ease-in-out infinite;
-    }
-    .name-bg {
-      animation: bgFlicker 12s ease-in-out infinite;
-    }
-    .sheen {
-      animation: sheenSweep 12s ease-in-out infinite;
-    }
-    @keyframes mosaicPop {
-      0%, 70% { opacity: 1; transform: scale(1); }
-      75% { opacity: 0.12; transform: scale(0.45); }
-      88% { opacity: 1; transform: scale(1.06); }
-      93%, 100% { opacity: 1; transform: scale(1); }
-    }
-    @keyframes namePulse {
-      0%, 70% { opacity: 1; transform: scale(1); }
-      75% { opacity: 0; transform: scale(0.4); }
-      88% { opacity: 1; transform: scale(1.08); }
-      94%, 100% { opacity: 1; transform: scale(1); }
-    }
-    @keyframes bgFlicker {
-      0%, 70%, 94%, 100% { opacity: 0.95; }
-      75% { opacity: 0.35; }
-      86% { opacity: 0.85; }
-    }
-    @keyframes sheenSweep {
-      0%, 10% { transform: translateX(-160px); opacity: 0; }
-      18% { opacity: 0.34; }
-      32% { transform: translateX(${gridWidth + 140}px); opacity: 0; }
-      100% { transform: translateX(${gridWidth + 140}px); opacity: 0; }
-    }
-  `;
+  const extraText = [
+    config.availability,
+    config.headline,
+    config.subtitle,
+    config.roleHighlight,
+    ...bioLines,
+    config.location,
+    m.mcaCgpa,
+    m.mcaLabel,
+    m.bscCgpa,
+    m.bscLabel,
+    'engineer.config.ts',
+    'Ready to engineer robust software solutions',
+    'const engineer = { name: "Vipin B B", education: "MCA @ St. Philomena (9.01 CGPA)", coreStack: ["Flutter", "Node.js", "PostgreSQL", "Python"], specializations: ["Mobile ERP", "Blockchain"], availability: true };',
+    'await architect.buildFuture();',
+    'Output: System online with 99.98% reliability.',
+    '08 PRODUCTION APPS',
+  ].join(' ');
 
   const body = `
-    ${cardFrame(W, H, p)}
-    <defs>
-      <clipPath id="nameClip">
-        <rect x="${gStartX}" y="${gStartY}" width="${gridWidth}" height="${rows * gCell}" rx="8"/>
-      </clipPath>
-      <linearGradient id="sheenGrad" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0%" stop-color="${p.shine}" stop-opacity="0"/>
-        <stop offset="50%" stop-color="${p.shine}" stop-opacity="0.6"/>
-        <stop offset="100%" stop-color="${p.shine}" stop-opacity="0"/>
-      </linearGradient>
-    </defs>
-
-    <!-- Portrait 40x40 Colorful Matrix -->
-    ${mosaicRects}
-
-    <!-- 5x7 Pixel Name Grid + Soft Sheen Sweep -->
-    <g clip-path="url(#nameClip)">
-      ${nameRects}
-      <rect class="sheen" x="${gStartX}" y="${gStartY - 10}" width="120" height="${rows * gCell + 20}" fill="url(#sheenGrad)" transform="skewX(-18)"/>
+    <!-- Top Availability Status Badge -->
+    <g transform="translate(46, 38)">
+      <rect x="0" y="0" width="496" height="30" rx="8" fill="${t.glassCard}" stroke="${t.border}"/>
+      <circle cx="18" cy="15" r="4" fill="${t.emeraldSoft}" class="dot-pulse"/>
+      <text x="30" y="19" fill="${t.textSecondary}" font-size="10.5" font-weight="600" letter-spacing="1.2" class="mono">${esc(config.availability)}</text>
     </g>
 
-    <!-- Role & Location -->
-    <text x="${gStartX}" y="278" font-size="21" font-weight="700" fill="${p.text}">${esc(roleText)}</text>
+    <!-- Orbitron Hero Headline -->
+    <text x="46" y="132" fill="${t.textPrimary}" font-size="50" font-weight="800" letter-spacing="1" class="orb">${esc(config.headline)}</text>
 
-    <g transform="translate(${gStartX}, 310)">
-      <rect x="0" y="2" width="11" height="11" rx="2.5" fill="${p.accent}"/>
-      <text x="22" y="13" font-size="15.5" font-weight="400" fill="${p.muted}">${esc(locText)}</text>
+    <!-- Role & Specialization Subtitle -->
+    <text x="46" y="170" fill="${t.textPrimary}" font-size="16" font-weight="700" letter-spacing="1.1" class="orb">SOFTWARE DEVELOPER &amp; MCA GRADUATE <tspan fill="${t.brandSoft}">//</tspan></text>
+    <text x="46" y="198" fill="${t.textSecondary}" font-size="12.5" font-weight="700" letter-spacing="0.8" class="mono">${esc(config.roleHighlight)}</text>
+
+    <!-- Crisp Bio Prose -->
+    ${bioLines
+      .map(
+        (line, i) =>
+          `<text x="46" y="${238 + i * 24}" fill="${t.textSecondary}" font-size="15.5" font-weight="400" class="sans">${esc(line)}</text>`
+      )
+      .join('')}
+
+    <!-- Signature Location & Metric Chips -->
+    <g transform="translate(46, 326)">
+      <rect x="0" y="0" width="258" height="36" rx="8" fill="${t.glassCard}" stroke="${t.border}"/>
+      <circle cx="15" cy="18" r="3.5" fill="${t.cyanSoft}"/>
+      <text x="26" y="22" fill="${t.textPrimary}" font-size="10.5" font-weight="700" letter-spacing="0.6" class="mono">${esc(config.location.toUpperCase())}</text>
+
+      <rect x="268" y="0" width="176" height="36" rx="8" fill="${t.brandBg}" stroke="${t.brandBorder}"/>
+      <text x="356" y="22" text-anchor="middle" fill="${t.brandSoft}" font-size="10.5" font-weight="700" letter-spacing="0.6" class="mono">MCA ${esc(m.mcaCgpa)} • B.Sc ${esc(m.bscCgpa)}</text>
+
+      <rect x="454" y="0" width="156" height="36" rx="8" fill="${t.emeraldBg}" stroke="${t.emeraldBorder}"/>
+      <text x="532" y="22" text-anchor="middle" fill="${t.emeraldSoft}" font-size="10.5" font-weight="700" letter-spacing="0.6" class="mono">${esc(m.projectsCount)} LIVE PROJECTS</text>
+    </g>
+
+    <text x="46" y="396" fill="${t.textMuted}" font-size="11" letter-spacing="0.8" class="mono">@VIPIN-DEV3 // PORTFOLIO DESIGN SYSTEM • LIVE TELEMETRY ENABLED</text>
+
+    <!-- Right macOS IDE Terminal Window (engineer.config.ts) -->
+    <g transform="translate(676, 34)">
+      <rect x="0" y="0" width="558" height="360" rx="14" fill="${t.terminalBg}" stroke="${t.border}" stroke-width="1.2"/>
+      <rect x="1" y="1" width="556" height="38" rx="13" fill="${t.terminalHeader}"/>
+      <line x1="0" y1="39" x2="558" y2="39" stroke="${t.borderSubtle}"/>
+      <circle cx="22" cy="20" r="5.5" fill="#ef4444"/>
+      <circle cx="40" cy="20" r="5.5" fill="#f59e0b"/>
+      <circle cx="58" cy="20" r="5.5" fill="#22c55e"/>
+      <text x="279" y="24" text-anchor="middle" fill="${t.textMuted}" font-size="11.5" font-weight="600" class="mono">&gt;_ engineer.config.ts</text>
+
+      <!-- TypeScript Config Body -->
+      <text x="24" y="68" fill="${t.syntaxComment}" font-size="12.5" class="mono">// Ready to engineer robust software solutions</text>
+      <text x="24" y="92" fill="${t.textPrimary}" font-size="12.5" class="mono"><tspan fill="${t.syntaxKeyword}">const</tspan> <tspan fill="${t.syntaxVar}">engineer</tspan> = {</text>
+      <text x="42" y="116" fill="${t.syntaxKey}" font-size="12.5" class="mono">name: <tspan fill="${t.syntaxString}">"Vipin B B"</tspan>,</text>
+      <text x="42" y="140" fill="${t.syntaxKey}" font-size="12.5" class="mono">education: <tspan fill="${t.syntaxString}">"MCA @ St. Philomena (9.01 CGPA)"</tspan>,</text>
+      <text x="42" y="164" fill="${t.syntaxKey}" font-size="12.5" class="mono">coreStack: [<tspan fill="${t.syntaxString}">"Flutter"</tspan>, <tspan fill="${t.syntaxString}">"Node.js"</tspan>, <tspan fill="${t.syntaxString}">"PostgreSQL"</tspan>,</text>
+      <text x="58" y="185" fill="${t.syntaxString}" font-size="12.5" class="mono">"Python"<tspan fill="${t.syntaxKey}">],</tspan></text>
+      <text x="42" y="209" fill="${t.syntaxKey}" font-size="12.5" class="mono">specializations: [<tspan fill="${t.syntaxString}">"Mobile ERP"</tspan>, <tspan fill="${t.syntaxString}">"Blockchain"</tspan>],</text>
+      <text x="42" y="233" fill="${t.syntaxKey}" font-size="12.5" class="mono">availability: <tspan fill="${t.syntaxBool}">true</tspan></text>
+      <text x="24" y="255" fill="${t.textPrimary}" font-size="12.5" class="mono">};</text>
+
+      <!-- Terminal Prompt Output -->
+      <text x="24" y="280" fill="${t.syntaxPrompt}" font-size="12" class="mono">→ <tspan fill="${t.textSecondary}">await architect.buildFuture();</tspan></text>
+      <rect x="266" y="269" width="7" height="13" fill="${t.brandSoft}" class="cursor-blink"/>
+      <text x="24" y="302" fill="${t.emeraldSoft}" font-size="12" class="mono">✓ Output: System online with 99.98% reliability.</text>
+
+      <!-- Bottom Academic Metrics inside Terminal -->
+      <line x1="22" y1="314" x2="536" y2="314" stroke="${t.borderSubtle}"/>
+      <line x1="279" y1="314" x2="279" y2="352" stroke="${t.borderSubtle}"/>
+      <text x="150" y="335" text-anchor="middle" fill="${t.textPrimary}" font-size="17" font-weight="800" class="orb">${esc(m.mcaCgpa)}</text>
+      <text x="150" y="350" text-anchor="middle" fill="${t.textMuted}" font-size="10.5" class="sans">${esc(m.mcaLabel)}</text>
+      <text x="408" y="335" text-anchor="middle" fill="${t.textPrimary}" font-size="17" font-weight="800" class="orb">${esc(m.bscCgpa)}</text>
+      <text x="408" y="350" text-anchor="middle" fill="${t.textMuted}" font-size="10.5" class="sans">${esc(m.bscLabel)}</text>
     </g>
   `;
 
-  return wrapSvg({
-    width: W,
-    height: H,
-    title: `${config.headerName} — GitHub Header Card`,
-    desc: `${roleText} in ${config.location}`,
-    textForFont: `${roleText}${locText}`,
-    styles,
+  return wrapCardSvg({
+    id: 'hero',
+    width: 1280,
+    height: 430,
+    mode,
+    usedText: extraText,
+    fontFamilies: ['orbitron', 'mono', 'sans'],
     body,
   });
 }
 
-// 2. ABOUT CARD (git log --graph)
-async function renderAboutCard(config, mode) {
-  const p = getPalette(config.accent, mode);
-  const W = 1280;
-  const commits = config.about.slice(0, 4);
-  const rowHeight = 44;
-  const topPad = 68;
-  const H = topPad + commits.length * rowHeight + 22;
-
-  const lineLen = (commits.length - 1) * rowHeight;
-  let commitMarkup = '';
-  let allText = 'git log --graph --oneline (HEAD -> main) ';
-
-  commits.forEach((item, idx) => {
-    const hash = shortHash(item.message + item.date);
-    const y = topPad + idx * rowHeight + 16;
-    const isHead = idx === 0;
-    const delay = (idx * 0.25).toFixed(2);
-    allText += `${hash} ${item.message} ${item.date} `;
-
-    commitMarkup += `
-      <g class="commit-row" style="animation-delay:${delay}s">
-        <circle cx="56" cy="${y}" r="6" fill="${isHead ? p.accent : p.cardBg}" stroke="${p.accent}" stroke-width="3"/>
-        <text x="84" y="${y + 5}" font-size="14" font-weight="700" fill="${p.accent}">${hash}</text>
-        ${
-          isHead
-            ? `<rect x="156" y="${y - 11}" width="122" height="22" rx="6" fill="${p.badgeBg}" stroke="${p.accent}" stroke-width="1"/>
-               <text x="166" y="${y + 4}" font-size="12" font-weight="700" fill="${p.accent}">HEAD -> main</text>`
-            : ''
-        }
-        <text x="${isHead ? 292 : 156}" y="${y + 5}" font-size="14.5" font-weight="${isHead ? 700 : 400}" fill="${p.text}">${esc(item.message)}</text>
-        <text x="${W - 36}" y="${y + 5}" font-size="13" font-weight="400" text-anchor="end" fill="${p.muted}">${esc(item.date)}</text>
-      </g>
-    `;
-  });
-
-  const styles = `
-    .branch-line {
-      stroke-dasharray: ${lineLen};
-      stroke-dashoffset: 0;
-      animation: drawBranch 12s ease-in-out infinite;
-    }
-    .commit-row {
-      animation: commitAppear 12s ease-in-out infinite;
-    }
-    @keyframes drawBranch {
-      0%, 70% { stroke-dashoffset: 0; }
-      75% { stroke-dashoffset: ${lineLen}; }
-      92%, 100% { stroke-dashoffset: 0; }
-    }
-    @keyframes commitAppear {
-      0%, 70% { opacity: 1; transform: translateX(0); }
-      75% { opacity: 0; transform: translateX(-8px); }
-      90%, 100% { opacity: 1; transform: translateX(0); }
-    }
-  `;
+// ============================================================================
+// 2. CLICKABLE CONNECT BUTTONS (302 x 86 each)
+// ============================================================================
+async function renderLinkCard(link, idx, mode) {
+  const t = getTheme(mode);
+  const tint = getBrandTint(link.slug, link.customIcon, t.brandSoft, mode === 'dark');
+  const iconSvg = renderIconSvg(link.slug, link.customIcon, 26, 26, 22, tint);
 
   const body = `
-    ${cardFrame(W, H, p)}
-    <rect x="24" y="18" width="10" height="10" rx="2.5" fill="${p.accent}"/>
-    <text x="44" y="28" font-size="14" font-weight="700" fill="${p.text}">$ git log --graph --oneline</text>
-    <text x="${W - 36}" y="28" font-size="12" text-anchor="end" fill="${p.muted}">ABOUT ME</text>
-    <line x1="24" y1="46" x2="${W - 24}" y2="46" stroke="${p.border}" stroke-width="1"/>
-    <line class="branch-line" x1="56" y1="${topPad + 16}" x2="56" y2="${topPad + 16 + lineLen}" stroke="${p.accent}" stroke-width="3" stroke-linecap="round"/>
-    ${commitMarkup}
+    <rect x="16" y="17" width="44" height="44" rx="11" fill="${t.glassElevated}" stroke="${t.border}"/>
+    ${iconSvg}
+    <text x="74" y="35" fill="${t.textPrimary}" font-size="13.5" font-weight="700" letter-spacing="0.9" class="orb">${esc(link.label)}</text>
+    <text x="74" y="55" fill="${t.textSecondary}" font-size="11.5" class="mono">${esc(link.sublabel)}</text>
+    <text x="278" y="34" text-anchor="end" fill="${t.brandSoft}" font-size="14" font-weight="700" class="mono">↗</text>
   `;
 
-  return wrapSvg({
-    width: W,
-    height: H,
-    title: 'About Me — git log',
-    desc: commits.map((c) => c.message).join('; '),
-    textForFont: allText,
-    styles,
+  return wrapCardSvg({
+    id: `link-${idx + 1}`,
+    width: 302,
+    height: 78,
+    mode,
+    usedText: `${link.label} ${link.sublabel}`,
+    fontFamilies: ['orbitron', 'mono'],
     body,
   });
 }
 
-// 3. STACK CARD (8 tiles per row)
-async function renderStackCard(config, mode) {
-  const p = getPalette(config.accent, mode);
-  const W = 1280;
-  const tools = config.stack.slice(0, 16);
+// ============================================================================
+// 3. ABOUT, EXPERIENCE & EDUCATION CARD (1280 x 374)
+// ============================================================================
+async function renderAboutCard(mode) {
+  const t = getTheme(mode);
+  const exp = config.experience;
+  const edu = config.education;
+  const e0Lines = wrapLines(exp[0].summary, 76, 2);
+  const e1Lines = wrapLines(exp[1].summary, 76, 2);
+
+  const usedText = [
+    'EXPERIENCE & EDUCATION // VERIFIED TRACK RECORD',
+    'BACKGROUND & LEADERSHIP.',
+    ...exp.flatMap((x) => [x.badge, x.role, x.org, x.location, x.summary]),
+    ...edu.flatMap((x) => [x.degree, x.institution, x.period, x.score, x.focus]),
+    config.metrics.languagesSpoken,
+    '5 LANGUAGES SPOKEN',
+  ].join(' ');
+
+  const body = `
+    <text x="46" y="42" fill="${t.brandSoft}" font-size="11" font-weight="700" letter-spacing="1.4" class="mono">• EXPERIENCE &amp; EDUCATION // VERIFIED TRACK RECORD</text>
+    <text x="46" y="76" fill="${t.textPrimary}" font-size="24" font-weight="800" letter-spacing="1" class="orb">BACKGROUND &amp; LEADERSHIP.</text>
+
+    <!-- Left Glass Panel: Work Experience -->
+    <rect x="46" y="96" width="584" height="244" rx="12" fill="${t.glassCard}" stroke="${t.border}"/>
+    <text x="68" y="122" fill="${t.cyanSoft}" font-size="11" font-weight="700" letter-spacing="1.2" class="mono">WORK EXPERIENCE</text>
+
+    <!-- Work Item 1 -->
+    <text x="68" y="148" fill="${t.textPrimary}" font-size="14" font-weight="700" class="orb">${esc(exp[0].role.toUpperCase())}</text>
+    <text x="608" y="148" text-anchor="end" fill="${t.emeraldSoft}" font-size="10.5" font-weight="700" class="mono">${esc(exp[0].badge)}</text>
+    <text x="68" y="167" fill="${t.brandSoft}" font-size="12" font-weight="600" class="sans">${esc(exp[0].org)} · ${esc(exp[0].location)}</text>
+    ${e0Lines.map((l, i) => `<text x="68" y="${187 + i * 17}" fill="${t.textSecondary}" font-size="12.5" class="sans">${esc(l)}</text>`).join('')}
+
+    <line x1="68" y1="220" x2="608" y2="220" stroke="${t.borderSubtle}"/>
+
+    <!-- Work Item 2 -->
+    <text x="68" y="244" fill="${t.textPrimary}" font-size="14" font-weight="700" class="orb">${esc(exp[1].role.toUpperCase())}</text>
+    <text x="608" y="244" text-anchor="end" fill="${t.textMuted}" font-size="10.5" font-weight="700" class="mono">${esc(exp[1].badge)}</text>
+    <text x="68" y="263" fill="${t.brandSoft}" font-size="12" font-weight="600" class="sans">${esc(exp[1].org)} · ${esc(exp[1].location)}</text>
+    ${e1Lines.map((l, i) => `<text x="68" y="${283 + i * 17}" fill="${t.textSecondary}" font-size="12.5" class="sans">${esc(l)}</text>`).join('')}
+
+    <!-- Right Glass Panel: Education & Spoken Languages -->
+    <rect x="650" y="96" width="584" height="244" rx="12" fill="${t.glassCard}" stroke="${t.border}"/>
+    <text x="672" y="122" fill="${t.cyanSoft}" font-size="11" font-weight="700" letter-spacing="1.2" class="mono">EDUCATION &amp; ACADEMIC HONORS</text>
+
+    <!-- Edu 1 -->
+    <text x="672" y="148" fill="${t.textPrimary}" font-size="13.5" font-weight="700" class="orb">${esc(edu[0].degree.toUpperCase())}</text>
+    <rect x="1114" y="132" width="98" height="24" rx="6" fill="${t.brandBg}" stroke="${t.brandBorder}"/>
+    <text x="1163" y="148" text-anchor="middle" fill="${t.brandSoft}" font-size="11" font-weight="700" class="mono">${esc(edu[0].score)}</text>
+    <text x="672" y="168" fill="${t.brandSoft}" font-size="12" font-weight="600" class="sans">${esc(edu[0].institution)} (${esc(edu[0].period)})</text>
+    <text x="672" y="187" fill="${t.textSecondary}" font-size="12.5" class="sans">${esc(edu[0].focus)}</text>
+
+    <line x1="672" y1="204" x2="1212" y2="204" stroke="${t.borderSubtle}"/>
+
+    <!-- Edu 2 -->
+    <text x="672" y="229" fill="${t.textPrimary}" font-size="13.5" font-weight="700" class="orb">${esc(edu[1].degree.toUpperCase())}</text>
+    <rect x="1114" y="213" width="98" height="24" rx="6" fill="${t.glassElevated}" stroke="${t.border}"/>
+    <text x="1163" y="229" text-anchor="middle" fill="${t.textPrimary}" font-size="11" font-weight="700" class="mono">${esc(edu[1].score)}</text>
+    <text x="672" y="249" fill="${t.brandSoft}" font-size="12" font-weight="600" class="sans">${esc(edu[1].institution)} (${esc(edu[1].period)})</text>
+    <text x="672" y="268" fill="${t.textSecondary}" font-size="12.5" class="sans">${esc(edu[1].focus)}</text>
+
+    <line x1="672" y1="286" x2="1212" y2="286" stroke="${t.borderSubtle}"/>
+    <text x="672" y="308" fill="${t.textMuted}" font-size="10.5" font-weight="700" letter-spacing="1" class="mono">5 LANGUAGES SPOKEN</text>
+    <text x="672" y="326" fill="${t.textPrimary}" font-size="12.5" font-weight="600" class="sans">${esc(config.metrics.languagesSpoken)}</text>
+  `;
+
+  return wrapCardSvg({
+    id: 'about',
+    width: 1280,
+    height: 374,
+    mode,
+    usedText,
+    fontFamilies: ['orbitron', 'mono', 'sans'],
+    body,
+  });
+}
+
+// ============================================================================
+// 4. TECH STACK CARD (1280 x 304) — 8 x 2 Tile Grid
+// ============================================================================
+async function renderStackCard(mode) {
+  const t = getTheme(mode);
+  const stack = config.stack.slice(0, 16);
   const cols = 8;
-  const rows = Math.ceil(tools.length / cols);
-  const tileW = 140;
-  const tileH = 92;
-  const gap = 14;
-  const startX = Math.round((W - (cols * tileW + (cols - 1) * gap)) / 2);
-  const startY = 66;
-  const H = startY + rows * tileH + (rows - 1) * gap + 26;
+  const tileW = 138;
+  const tileH = 84;
+  const gapX = 12;
+  const gapY = 12;
+  const startX = 46;
+  const startY = 96;
 
-  let tilesMarkup = '';
-  let textForFont = 'TECH STACK & TOOLING ';
+  const tiles = stack
+    .map((item, idx) => {
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      const x = startX + col * (tileW + gapX);
+      const y = startY + row * (tileH + gapY);
+      const tint = getBrandTint(item.slug, item.customIcon, t.brandSoft, mode === 'dark');
+      const iconSvg = renderIconSvg(item.slug, item.customIcon, x + tileW / 2 - 13, y + 14, 26, tint);
+      const delay = ((col + row) * 0.18).toFixed(2);
 
-  tools.forEach((tool, idx) => {
-    const r = Math.floor(idx / cols);
-    const c = idx % cols;
-    const x = startX + c * (tileW + gap);
-    const y = startY + r * (tileH + gap);
-    const delay = (idx * 0.06).toFixed(2);
-    textForFont += `${tool.name} `;
+      return `
+        <g style="animation: tilePulse 5s ease-in-out ${delay}s infinite;">
+          <rect x="${x}" y="${y}" width="${tileW}" height="${tileH}" rx="11" fill="${t.glassCard}" stroke="${t.border}"/>
+          ${iconSvg}
+          <text x="${x + tileW / 2}" y="${y + 58}" text-anchor="middle" fill="${t.textPrimary}" font-size="12" font-weight="700" class="mono">${esc(item.name)}</text>
+          <text x="${x + tileW / 2}" y="${y + 73}" text-anchor="middle" fill="${t.textMuted}" font-size="9.5" letter-spacing="0.6" class="mono">${esc(item.group.toUpperCase())}</text>
+        </g>
+      `;
+    })
+    .join('');
 
-    tilesMarkup += `
-      <g class="stack-tile" style="animation-delay:${delay}s">
-        <rect x="${x}" y="${y}" width="${tileW}" height="${tileH}" rx="12" fill="${p.tileBg}" stroke="${p.border}" stroke-width="1.5"/>
-        ${renderIconSvg(tool.slug, tool.customIcon, x + tileW / 2 - 15, y + 18, 30, mode === 'dark' ? p.levels[4] : p.accent)}
-        <text x="${x + tileW / 2}" y="${y + 72}" font-size="12.5" font-weight="700" text-anchor="middle" fill="${p.text}">${esc(tool.name)}</text>
-      </g>
-    `;
-  });
-
-  const styles = `
-    .stack-tile {
-      transform-box: fill-box;
-      transform-origin: center;
-      animation: tileFlip 12s ease-in-out infinite;
-    }
-    @keyframes tileFlip {
-      0%, 70% { opacity: 1; transform: scaleY(1); }
-      75% { opacity: 0; transform: scaleY(0.15); }
-      88%, 100% { opacity: 1; transform: scaleY(1); }
-    }
-  `;
+  const usedText = [
+    'CORE ARSENAL // LANGUAGES, FRAMEWORKS & DEVOPS',
+    'TECH STACK & TOOLING.',
+    'ALSO: REST APIS · IPFS · OPENCV · POLYGON · ANDROID STUDIO',
+    ...stack.flatMap((s) => [s.name, s.group.toUpperCase()]),
+  ].join(' ');
 
   const body = `
-    ${cardFrame(W, H, p)}
-    <rect x="24" y="18" width="10" height="10" rx="2.5" fill="${p.accent}"/>
-    <text x="44" y="28" font-size="14" font-weight="700" fill="${p.text}">TECH STACK &amp; TOOLING</text>
-    <text x="${W - 28}" y="28" font-size="12" text-anchor="end" fill="${p.muted}">${tools.length} TOOLS</text>
-    <line x1="24" y1="46" x2="${W - 24}" y2="46" stroke="${p.border}" stroke-width="1"/>
-    ${tilesMarkup}
+    <text x="46" y="42" fill="${t.brandSoft}" font-size="11" font-weight="700" letter-spacing="1.4" class="mono">• CORE ARSENAL // LANGUAGES, FRAMEWORKS &amp; DEVOPS</text>
+    <text x="46" y="76" fill="${t.textPrimary}" font-size="24" font-weight="800" letter-spacing="1" class="orb">TECH STACK &amp; TOOLING.</text>
+    <text x="1234" y="74" text-anchor="end" fill="${t.textMuted}" font-size="11" font-weight="600" class="mono">ALSO: REST APIs · IPFS · OpenCV · Polygon</text>
+    ${tiles}
   `;
 
-  return wrapSvg({
-    width: W,
-    height: H,
-    title: 'Tech Stack',
-    desc: tools.map((t) => t.name).join(', '),
-    textForFont: `${textForFont}${tools.length} TOOLS`,
-    styles,
+  return wrapCardSvg({
+    id: 'stack',
+    width: 1280,
+    height: 304,
+    mode,
+    usedText,
+    fontFamilies: ['orbitron', 'mono'],
     body,
   });
 }
 
-// 4. STATS CARD (630x330 half width, stacked block towers on log scale)
-async function renderStatsCard(gh, mode, accent) {
-  const p = getPalette(accent, mode);
-  const W = 630;
-  const H = 330;
+// ============================================================================
+// 5. SECTION HEADING CARDS (1280 x 108)
+// ============================================================================
+async function renderSectionHeadingCard(id, eyebrow, title, mode) {
+  const t = getTheme(mode);
+  const pillW = Math.min(460, Math.max(280, eyebrow.length * 8 + 44));
+  const pillX = (1280 - pillW) / 2;
 
-  const metrics = [
-    { label: 'Commits', value: gh.stats.commits },
-    { label: 'PRs', value: gh.stats.prs },
-    { label: 'Issues', value: gh.stats.issues },
-    { label: 'Stars', value: gh.stats.stars },
-    { label: 'Repos', value: gh.stats.repos },
+  const body = `
+    <rect x="${pillX}" y="18" width="${pillW}" height="26" rx="13" fill="${t.glassCard}" stroke="${t.border}"/>
+    <circle cx="${pillX + 16}" cy="31" r="3.5" fill="${t.brandSoft}" class="dot-pulse"/>
+    <text x="${pillX + 28}" y="35" fill="${t.textSecondary}" font-size="10.5" font-weight="700" letter-spacing="1.1" class="mono">${esc(eyebrow)}</text>
+    <text x="640" y="82" text-anchor="middle" fill="${t.textPrimary}" font-size="28" font-weight="800" letter-spacing="1.2" class="orb">${esc(title)}</text>
+  `;
+
+  return wrapCardSvg({
+    id,
+    width: 1280,
+    height: 108,
+    mode,
+    usedText: `${eyebrow} ${title}`,
+    fontFamilies: ['orbitron', 'mono'],
+    body,
+  });
+}
+
+// ============================================================================
+// 6. INDIVIDUAL PROJECT CARD (630 x 266) — Portfolio Grid Style
+// ============================================================================
+async function renderProjectCard(project, idx, mode) {
+  const t = getTheme(mode);
+  const descLines = wrapLines(project.description, 72, 2);
+  const visColor = project.repoUrl ? t.emeraldSoft : t.brandSoft;
+  const visBg = project.repoUrl ? t.emeraldBg : t.brandBg;
+  const visBorder = project.repoUrl ? t.emeraldBorder : t.brandBorder;
+
+  // Compute tag pills sequentially along bottom left
+  let tagCursorX = 28;
+  const tagNodes = project.tags
+    .slice(0, 4)
+    .map((tag) => {
+      const w = Math.max(54, tag.length * 7.4 + 20);
+      if (tagCursorX + w > 420) return '';
+      const node = `
+        <rect x="${tagCursorX}" y="206" width="${w}" height="26" rx="6" fill="${t.glassElevated}" stroke="${t.border}"/>
+        <text x="${tagCursorX + w / 2}" y="223" text-anchor="middle" fill="${t.textSecondary}" font-size="10.5" font-weight="600" class="mono">${esc(tag)}</text>
+      `;
+      tagCursorX += w + 8;
+      return node;
+    })
+    .join('');
+
+  const catW = Math.max(120, project.category.length * 7.2 + 24);
+  const hostText = project.host.toUpperCase();
+  const hostW = Math.max(70, hostText.length * 7.2 + 22);
+  const visText = project.visibility.toUpperCase();
+  const visW = Math.max(88, visText.length * 7.2 + 22);
+
+  const usedText = [
+    project.category.toUpperCase(),
+    hostText,
+    visText,
+    project.title,
+    project.subtitle.toUpperCase(),
+    ...descLines,
+    ...project.tags,
+    'LIVE DEMO ↗',
+  ].join(' ');
+
+  const body = `
+    <!-- Top Badges Bar -->
+    <rect x="28" y="24" width="${catW}" height="24" rx="6" fill="${t.glassCard}" stroke="${t.border}"/>
+    <text x="${28 + catW / 2}" y="40" text-anchor="middle" fill="${t.cyanSoft}" font-size="10" font-weight="700" letter-spacing="0.7" class="mono">${esc(project.category.toUpperCase())}</text>
+
+    <rect x="${602 - hostW - visW - 8}" y="24" width="${hostW}" height="24" rx="6" fill="${t.glassCard}" stroke="${t.border}"/>
+    <text x="${602 - visW - 8 - hostW / 2}" y="40" text-anchor="middle" fill="${t.textSecondary}" font-size="10" font-weight="700" class="mono">${esc(hostText)}</text>
+
+    <rect x="${602 - visW}" y="24" width="${visW}" height="24" rx="6" fill="${visBg}" stroke="${visBorder}"/>
+    <text x="${602 - visW / 2}" y="40" text-anchor="middle" fill="${visColor}" font-size="10" font-weight="700" class="mono">${esc(visText)}</text>
+
+    <!-- Orbitron Title + Mono Subtitle -->
+    <text x="28" y="84" fill="${t.textPrimary}" font-size="19.5" font-weight="800" letter-spacing="0.8" class="orb">${esc(project.title)}</text>
+    <text x="28" y="106" fill="${t.brandSoft}" font-size="11" font-weight="700" letter-spacing="0.6" class="mono">${esc(project.subtitle.toUpperCase())}</text>
+
+    <!-- Description Lines -->
+    ${descLines
+      .map(
+        (l, i) =>
+          `<text x="28" y="${138 + i * 20}" fill="${t.textSecondary}" font-size="13.5" class="sans">${esc(l)}</text>`
+      )
+      .join('')}
+
+    <line x1="28" y1="190" x2="602" y2="190" stroke="${t.borderSubtle}"/>
+
+    <!-- Bottom Tech Pills + Live CTA -->
+    ${tagNodes}
+    <rect x="470" y="204" width="132" height="30" rx="8" fill="${t.ctaBg}"/>
+    <text x="536" y="223" text-anchor="middle" fill="${t.ctaText}" font-size="11" font-weight="700" letter-spacing="0.6" class="mono">LIVE DEMO ↗</text>
+  `;
+
+  return wrapCardSvg({
+    id: `project-${idx + 1}`,
+    width: 630,
+    height: 256,
+    mode,
+    usedText,
+    fontFamilies: ['orbitron', 'mono', 'sans'],
+    body,
+  });
+}
+
+// ============================================================================
+// 7. VERIFIED CREDENTIAL / SKILL BADGE CARD (630 x 154)
+// ============================================================================
+async function renderCertCard(cert, idx, mode) {
+  const t = getTheme(mode);
+  const titleLines = wrapLines(cert.title, 31, 2);
+  const iconSlug = cert.icon === 'anthropic' || cert.icon === 'googlecloud' ? cert.icon : '';
+  const iconSvg = renderIconSvg(iconSlug, cert.icon, 36, 39, 30, cert.accent);
+
+  const usedText = [
+    cert.issuer.toUpperCase(),
+    cert.date,
+    ...titleLines,
+    cert.badgeType,
+    'VERIFY CREDENTIAL ↗',
+  ].join(' ');
+
+  const body = `
+    <!-- Emblem Box -->
+    <rect x="24" y="26" width="54" height="54" rx="12" fill="${t.glassElevated}" stroke="${cert.accent}" stroke-opacity="0.55" stroke-width="1.3"/>
+    ${iconSvg}
+
+    <!-- Issuer + Date -->
+    <text x="94" y="39" fill="${t.textMuted}" font-size="10.5" font-weight="700" letter-spacing="0.8" class="mono">${esc(cert.issuer.toUpperCase())} • ${esc(cert.date)}</text>
+
+    <!-- Orbitron Credential Title -->
+    ${titleLines
+      .map(
+        (l, i) =>
+          `<text x="94" y="${65 + i * 22}" fill="${t.textPrimary}" font-size="15.5" font-weight="700" letter-spacing="0.5" class="orb">${esc(l)}</text>`
+      )
+      .join('')}
+
+    <line x1="24" y1="106" x2="606" y2="106" stroke="${t.borderSubtle}"/>
+
+    <!-- Footer Pill + Verify CTA -->
+    <rect x="24" y="116" width="168" height="24" rx="6" fill="${t.brandBg}" stroke="${t.brandBorder}"/>
+    <text x="108" y="132" text-anchor="middle" fill="${t.brandSoft}" font-size="10" font-weight="700" letter-spacing="0.6" class="mono">${esc(cert.badgeType)}</text>
+
+    <text x="604" y="132" text-anchor="end" fill="${t.cyanSoft}" font-size="11" font-weight="700" letter-spacing="0.7" class="mono">VIEW CREDENTIAL ↗</text>
+  `;
+
+  return wrapCardSvg({
+    id: `cert-${idx + 1}`,
+    width: 630,
+    height: 154,
+    mode,
+    usedText,
+    fontFamilies: ['orbitron', 'mono'],
+    body,
+  });
+}
+
+// ============================================================================
+// 8. STATS TELEMETRY CARD (630 x 320)
+// ============================================================================
+async function renderStatsCard(gh, mode) {
+  const t = getTheme(mode);
+  const rows = [
+    { label: 'COMMITS (1YR)', value: gh.stats.commits, color: t.brandSoft },
+    { label: 'PULL REQUESTS', value: gh.stats.pullRequests, color: t.cyanSoft },
+    { label: 'ISSUES', value: gh.stats.issues, color: t.emeraldSoft },
+    { label: 'STARS EARNED', value: gh.stats.stars, color: t.amber },
+    { label: 'PUBLIC REPOS', value: gh.stats.repos, color: t.brand },
   ];
+  const maxVal = Math.max(1, ...rows.map((r) => r.value));
+  const barMaxW = 330;
 
-  const maxBlocks = 9;
-  const blockW = 72;
-  const blockH = 16;
-  const blockGap = 5;
-  const colGap = 36;
-  const startX = 62;
-  const baseY = 276;
+  const barsSvg = rows
+    .map((r, i) => {
+      const y = 96 + i * 40;
+      const ratio = r.value === 0 ? 0.04 : Math.max(0.08, Math.log10(r.value + 1) / Math.log10(maxVal + 1));
+      const fillW = Math.round(barMaxW * ratio);
+      return `
+        <text x="28" y="${y + 18}" fill="${t.textSecondary}" font-size="11.5" font-weight="700" letter-spacing="0.8" class="mono">${esc(r.label)}</text>
+        <rect x="184" y="${y + 5}" width="${barMaxW}" height="16" rx="5" fill="${t.glassElevated}" stroke="${t.borderSubtle}"/>
+        <rect x="184" y="${y + 5}" width="${fillW}" height="16" rx="5" fill="${r.color}"/>
+        <text x="602" y="${y + 19}" text-anchor="end" fill="${t.textPrimary}" font-size="16" font-weight="800" class="orb">${r.value}</text>
+      `;
+    })
+    .join('');
 
-  let towersMarkup = '';
-  let textForFont = 'GITHUB STATS Sample data ';
-
-  metrics.forEach((m, idx) => {
-    const x = startX + idx * (blockW + colGap);
-    const val = Number(m.value) || 0;
-    const blocks =
-      val <= 0 ? 0 : Math.min(maxBlocks, Math.max(1, Math.round(Math.log10(val + 1) * 3.1)));
-    textForFont += `${m.label} ${val} `;
-
-    // Ghost background slots
-    for (let b = 0; b < maxBlocks; b += 1) {
-      const y = baseY - (b + 1) * (blockH + blockGap);
-      towersMarkup += `<rect x="${x}" y="${y}" width="${blockW}" height="${blockH}" rx="4" fill="${p.levels[0]}" opacity="0.55"/>`;
-    }
-
-    // Active falling stacked blocks
-    for (let b = 0; b < blocks; b += 1) {
-      const y = baseY - (b + 1) * (blockH + blockGap);
-      const shadeIdx = Math.min(4, Math.max(1, Math.ceil(((b + 1) / Math.max(1, blocks)) * 4)));
-      const delay = (idx * 0.12 + b * 0.045).toFixed(2);
-      towersMarkup += `<rect class="drop-block" x="${x}" y="${y}" width="${blockW}" height="${blockH}" rx="4" fill="${p.levels[shadeIdx]}" style="animation-delay:${delay}s"/>`;
-    }
-
-    const labelY = baseY - Math.max(1, blocks) * (blockH + blockGap) - 10;
-    towersMarkup += `<text class="tower-val" x="${x + blockW / 2}" y="${labelY}" font-size="15" font-weight="700" text-anchor="middle" fill="${p.text}" style="animation-delay:${(idx * 0.12 + 0.25).toFixed(2)}s">${val}</text>`;
-    towersMarkup += `<text x="${x + blockW / 2}" y="${baseY + 24}" font-size="12.5" font-weight="700" text-anchor="middle" fill="${p.muted}">${m.label}</text>`;
-  });
-
-  const styles = `
-    .drop-block {
-      transform-box: fill-box;
-      transform-origin: center;
-      animation: blockDrop 12s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-    }
-    .tower-val {
-      animation: fadeVal 12s ease-in-out infinite;
-    }
-    @keyframes blockDrop {
-      0%, 70% { opacity: 1; transform: translateY(0); }
-      75% { opacity: 0; transform: translateY(-28px); }
-      88%, 100% { opacity: 1; transform: translateY(0); }
-    }
-    @keyframes fadeVal {
-      0%, 70% { opacity: 1; }
-      75% { opacity: 0; }
-      90%, 100% { opacity: 1; }
-    }
-  `;
+  const sampleBadge = gh.isSample
+    ? `<rect x="498" y="28" width="104" height="22" rx="6" fill="${t.glassElevated}" stroke="${t.border}"/><text x="550" y="43" text-anchor="middle" fill="${t.amber}" font-size="10" font-weight="700" class="mono">SAMPLE DATA</text>`
+    : `<rect x="518" y="28" width="84" height="22" rx="6" fill="${t.emeraldBg}" stroke="${t.emeraldBorder}"/><text x="560" y="43" text-anchor="middle" fill="${t.emeraldSoft}" font-size="10" font-weight="700" class="mono">LIVE API</text>`;
 
   const body = `
-    ${cardFrame(W, H, p)}
-    <rect x="24" y="18" width="10" height="10" rx="2.5" fill="${p.accent}"/>
-    <text x="44" y="28" font-size="14" font-weight="700" fill="${p.text}">GITHUB STATS</text>
-    ${gh.isSample ? sampleBadge(W - 128, 13, p) : `<text x="${W - 24}" y="28" font-size="11.5" text-anchor="end" fill="${p.muted}">LOG SCALE</text>`}
-    <line x1="24" y1="46" x2="${W - 24}" y2="46" stroke="${p.border}" stroke-width="1"/>
-    ${towersMarkup}
+    <text x="28" y="38" fill="${t.brandSoft}" font-size="10.5" font-weight="700" letter-spacing="1.2" class="mono">• GRAPHQL TELEMETRY</text>
+    <text x="28" y="68" fill="${t.textPrimary}" font-size="21" font-weight="800" letter-spacing="0.9" class="orb">GITHUB STATS.</text>
+    ${sampleBadge}
+    ${barsSvg}
   `;
 
-  return wrapSvg({
-    width: W,
-    height: H,
-    title: 'GitHub Stats',
-    desc: metrics.map((m) => `${m.label}: ${m.value}`).join(', '),
-    textForFont: `${textForFont}LOG SCALE`,
-    styles,
+  return wrapCardSvg({
+    id: 'stats',
+    width: 630,
+    height: 316,
+    mode,
+    usedText: `GRAPHQL TELEMETRY GITHUB STATS LIVE API SAMPLE DATA ${rows.map((r) => `${r.label} ${r.value}`).join(' ')}`,
+    fontFamilies: ['orbitron', 'mono'],
     body,
   });
 }
 
-// 5. LANGUAGES CARD (630x330 half width, 10x10 percentage grid)
-async function renderLanguagesCard(gh, mode, accent) {
-  const p = getPalette(accent, mode);
-  const W = 630;
-  const H = 330;
-
-  const rawLangs = (gh.languages || []).filter((l) => l.size > 0).slice(0, 5);
-  const totalSize = rawLangs.reduce((s, l) => s + l.size, 0) || 1;
-
-  // Allocate exact integer percentages summing to 100
-  const langs = rawLangs.map((l, idx) => ({
-    name: l.name,
-    color: p.levels[4 - Math.min(3, idx)], // keep harmonious theme palette shades for cohesive visual look
-    langDotColor: l.color || p.accent,
-    rawPct: (l.size / totalSize) * 100,
-    pct: Math.floor((l.size / totalSize) * 100),
-  }));
-
-  let assigned = langs.reduce((s, l) => s + l.pct, 0);
-  const order = [...langs].sort((a, b) => (b.rawPct % 1) - (a.rawPct % 1));
-  let k = 0;
-  while (assigned < 100 && order.length > 0) {
-    order[k % order.length].pct += 1;
-    assigned += 1;
-    k += 1;
+// ============================================================================
+// 9. LANGUAGES DISTRIBUTION CARD (630 x 316) — 10x10 Matrix + Legend
+// ============================================================================
+async function renderLanguagesCard(gh, mode) {
+  const t = getTheme(mode);
+  const topLangs = (gh.languages || []).slice(0, 5);
+  const assigned = topLangs.reduce((sum, l) => sum + (l.percent || 0), 0);
+  if (topLangs.length && assigned < 100) {
+    topLangs[0] = { ...topLangs[0], percent: topLangs[0].percent + (100 - assigned) };
   }
 
-  // Build 100 square colors
-  const cellColors = [];
-  for (const lang of langs) {
-    for (let i = 0; i < lang.pct; i += 1) {
-      cellColors.push(lang.color);
+  const cells = [];
+  for (const lang of topLangs) {
+    for (let k = 0; k < (lang.percent || 0) && cells.length < 100; k += 1) {
+      cells.push(lang.color);
     }
   }
-  while (cellColors.length < 100) cellColors.push(p.levels[0]);
+  while (cells.length < 100) cells.push(t.chipBg);
 
-  const gStartX = 32;
-  const gStartY = 66;
-  const cell = 24;
-  const sq = 20;
-  let gridMarkup = '';
+  const sq = 16;
+  const gap = 3.5;
+  const ox = 28;
+  const oy = 96;
+  const matrixSvg = cells
+    .map((fill, idx) => {
+      const col = idx % 10;
+      const row = Math.floor(idx / 10);
+      return `<rect x="${(ox + col * (sq + gap)).toFixed(1)}" y="${(oy + row * (sq + gap)).toFixed(1)}" width="${sq}" height="${sq}" rx="3.5" fill="${fill}"/>`;
+    })
+    .join('');
 
-  for (let idx = 0; idx < 100; idx += 1) {
-    const r = Math.floor(idx / 10);
-    const c = idx % 10;
-    const x = gStartX + c * cell;
-    const y = gStartY + r * cell;
-    const delay = (idx * 0.018).toFixed(2);
-    gridMarkup += `<rect class="lang-sq" x="${x}" y="${y}" width="${sq}" height="${sq}" rx="4" fill="${cellColors[idx]}" style="animation-delay:${delay}s"/>`;
-  }
+  const legendSvg = topLangs
+    .map((lang, i) => {
+      const y = 104 + i * 38;
+      return `
+        <circle cx="258" cy="${y + 8}" r="5.5" fill="${lang.color}"/>
+        <text x="274" y="${y + 13}" fill="${t.textPrimary}" font-size="13.5" font-weight="600" class="sans">${esc(lang.name)}</text>
+        <text x="602" y="${y + 13}" text-anchor="end" fill="${t.textPrimary}" font-size="14" font-weight="700" class="orb">${lang.percent}%</text>
+        <rect x="274" y="${y + 21}" width="328" height="5" rx="2.5" fill="${t.glassElevated}"/>
+        <rect x="274" y="${y + 21}" width="${Math.max(8, Math.round((328 * lang.percent) / 100))}" height="5" rx="2.5" fill="${lang.color}"/>
+      `;
+    })
+    .join('');
 
-  let legendMarkup = '';
-  let textForFont = 'LANGUAGES 1% PER SQUARE Sample data ';
-  langs.forEach((lang, idx) => {
-    const ly = 96 + idx * 42;
-    textForFont += `${lang.name} ${lang.pct}% `;
-    legendMarkup += `
-      <g>
-        <rect x="304" y="${ly - 12}" width="16" height="16" rx="4" fill="${lang.color}"/>
-        <text x="330" y="${ly}" font-size="14" font-weight="700" fill="${p.text}">${esc(lang.name)}</text>
-        <text x="${W - 30}" y="${ly}" font-size="14" font-weight="700" text-anchor="end" fill="${p.muted}">${lang.pct}%</text>
-      </g>
-    `;
-  });
-
-  const styles = `
-    .lang-sq {
-      transform-box: fill-box;
-      transform-origin: center;
-      animation: sqFill 12s ease-in-out infinite;
-    }
-    @keyframes sqFill {
-      0%, 70% { opacity: 1; transform: scale(1); }
-      75% { opacity: 0.1; transform: scale(0.3); }
-      88%, 100% { opacity: 1; transform: scale(1); }
-    }
-  `;
+  const sampleBadge = gh.isSample
+    ? `<rect x="498" y="28" width="104" height="22" rx="6" fill="${t.glassElevated}" stroke="${t.border}"/><text x="550" y="43" text-anchor="middle" fill="${t.amber}" font-size="10" font-weight="700" class="mono">SAMPLE DATA</text>`
+    : `<rect x="518" y="28" width="84" height="22" rx="6" fill="${t.emeraldBg}" stroke="${t.emeraldBorder}"/><text x="560" y="43" text-anchor="middle" fill="${t.emeraldSoft}" font-size="10" font-weight="700" class="mono">100 UNITS</text>`;
 
   const body = `
-    ${cardFrame(W, H, p)}
-    <rect x="24" y="18" width="10" height="10" rx="2.5" fill="${p.accent}"/>
-    <text x="44" y="28" font-size="14" font-weight="700" fill="${p.text}">TOP LANGUAGES</text>
-    ${gh.isSample ? sampleBadge(W - 128, 13, p) : `<text x="${W - 24}" y="28" font-size="11.5" text-anchor="end" fill="${p.muted}">1 SQUARE = 1%</text>`}
-    <line x1="24" y1="46" x2="${W - 24}" y2="46" stroke="${p.border}" stroke-width="1"/>
-    ${gridMarkup}
-    ${legendMarkup}
+    <text x="28" y="38" fill="${t.brandSoft}" font-size="10.5" font-weight="700" letter-spacing="1.2" class="mono">• CODEBASE COMPOSITION</text>
+    <text x="28" y="68" fill="${t.textPrimary}" font-size="21" font-weight="800" letter-spacing="0.9" class="orb">TOP LANGUAGES.</text>
+    ${sampleBadge}
+    ${matrixSvg}
+    ${legendSvg}
   `;
 
-  return wrapSvg({
-    width: W,
-    height: H,
-    title: 'Top Languages (10x10 Grid)',
-    desc: langs.map((l) => `${l.name} ${l.pct}%`).join(', '),
-    textForFont: `${textForFont}TOP LANGUAGES 1 SQUARE = 1%`,
-    styles,
+  return wrapCardSvg({
+    id: 'languages',
+    width: 630,
+    height: 316,
+    mode,
+    usedText: `CODEBASE COMPOSITION TOP LANGUAGES SAMPLE DATA 100 UNITS ${topLangs.map((l) => `${l.name} ${l.percent}%`).join(' ')}`,
+    fontFamilies: ['orbitron', 'mono', 'sans'],
     body,
   });
 }
 
-// 6. STREAK CARD (1280x300 full width, full year graph + longest streak animation)
-async function renderStreakCard(gh, mode, accent) {
-  const p = getPalette(accent, mode);
-  const W = 1280;
-  const H = 300;
-  const weeks = gh.calendar.weeks || [];
-  const longest = gh.calendar.longestStreak || {};
-  const current = gh.calendar.currentStreak || {};
+// ============================================================================
+// 10. CONTRIBUTION GRAPH & STREAK CARD (1280 x 284)
+// ============================================================================
+async function renderStreakCard(gh, mode) {
+  const t = getTheme(mode);
+  const weeks = (gh.calendar?.weeks || []).slice(-53);
+  const sq = 13.5;
+  const gap = 3.2;
+  const ox = 336;
+  const oy = 96;
 
   const levelMap = {
-    NONE: 0,
-    FIRST_QUARTILE: 1,
-    SECOND_QUARTILE: 2,
-    THIRD_QUARTILE: 3,
-    FOURTH_QUARTILE: 4,
+    NONE: t.heatmap[0],
+    FIRST_QUARTILE: t.heatmap[1],
+    SECOND_QUARTILE: t.heatmap[2],
+    THIRD_QUARTILE: t.heatmap[3],
+    FOURTH_QUARTILE: t.heatmap[4],
   };
 
-  const gStartX = 28;
-  const gStartY = 82;
-  const cell = 15.5;
-  const sq = 12.5;
-  let calMarkup = '';
-  let streakStep = 0;
+  const longestStart = gh.streaks?.longest?.start;
+  const longestEnd = gh.streaks?.longest?.end;
 
-  weeks.forEach((week, wIdx) => {
-    (week.contributionDays || []).forEach((day, dIdx) => {
-      const x = gStartX + wIdx * cell;
-      const y = gStartY + dIdx * cell;
-      const lvl = levelMap[day.contributionLevel] ?? 0;
-      const fill = p.levels[lvl];
-      const inLongest =
-        longest.start && longest.end && day.date >= longest.start && day.date <= longest.end;
-
-      if (inLongest) {
-        const delay = (0.8 + streakStep * 0.045).toFixed(2);
-        streakStep += 1;
-        calMarkup += `<rect x="${x}" y="${y}" width="${sq}" height="${sq}" rx="2.5" fill="${fill}"/>`;
-        calMarkup += `<rect class="streak-hi" x="${x}" y="${y}" width="${sq}" height="${sq}" rx="2.5" fill="${p.levels[4]}" stroke="${p.text}" stroke-width="1" style="animation-delay:${delay}s"/>`;
-      } else {
-        const delay = ((wIdx * 0.025) + (dIdx * 0.015)).toFixed(2);
-        calMarkup += `<rect class="cal-day" x="${x}" y="${y}" width="${sq}" height="${sq}" rx="2.5" fill="${fill}" style="animation-delay:${delay}s"/>`;
-      }
-    });
-  });
-
-  const panelX = 884;
-  const totalStr = `${gh.calendar.totalContributions}`;
-  const currStr = `${current.count || 0} days`;
-  const longStr = `${longest.count || 0} days`;
-  const currDates = current.start ? `${formatShortDate(current.start)} – ${formatShortDate(current.end)}` : 'No active streak';
-  const longDates = longest.start ? `${formatShortDate(longest.start)} – ${formatShortDate(longest.end)}` : 'N/A';
-
-  const summaryRows = [
-    { label: 'TOTAL CONTRIBUTIONS', val: totalStr, sub: 'Past 52 weeks' },
-    { label: 'CURRENT STREAK', val: currStr, sub: currDates },
-    { label: 'LONGEST STREAK', val: longStr, sub: longDates },
-  ];
-
-  let summaryMarkup = '';
-  summaryRows.forEach((row, idx) => {
-    const ry = 70 + idx * 70;
-    summaryMarkup += `
-      <rect x="${panelX}" y="${ry}" width="368" height="58" rx="10" fill="${p.tileBg}" stroke="${p.border}" stroke-width="1"/>
-      <text x="${panelX + 16}" y="${ry + 22}" font-size="11" font-weight="700" fill="${p.muted}">${row.label}</text>
-      <text x="${panelX + 16}" y="${ry + 44}" font-size="18" font-weight="700" fill="${idx === 2 ? p.accent : p.text}">${esc(row.val)}</text>
-      <text x="${panelX + 352}" y="${ry + 43}" font-size="11.5" text-anchor="end" fill="${p.muted}">${esc(row.sub)}</text>
-    `;
-  });
-
-  const styles = `
-    .cal-day {
-      animation: calWave 12s ease-in-out infinite;
-    }
-    .streak-hi {
-      transform-box: fill-box;
-      transform-origin: center;
-      animation: streakPop 12s ease-in-out infinite;
-    }
-    @keyframes calWave {
-      0%, 70% { opacity: 1; }
-      75% { opacity: 0.15; }
-      88%, 100% { opacity: 1; }
-    }
-    @keyframes streakPop {
-      0%, 70% { opacity: 1; transform: scale(1); }
-      75% { opacity: 0; transform: scale(0.4); }
-      92%, 100% { opacity: 1; transform: scale(1); }
-    }
-  `;
-
-  const body = `
-    ${cardFrame(W, H, p)}
-    <rect x="24" y="18" width="10" height="10" rx="2.5" fill="${p.accent}"/>
-    <text x="44" y="28" font-size="14" font-weight="700" fill="${p.text}">YEARLY CONTRIBUTION GRAPH &amp; STREAKS</text>
-    ${gh.isSample ? sampleBadge(W - 128, 13, p) : `<text x="${W - 28}" y="28" font-size="12" text-anchor="end" fill="${p.muted}">@ ${esc(gh.username)}</text>`}
-    <line x1="24" y1="46" x2="${W - 24}" y2="46" stroke="${p.border}" stroke-width="1"/>
-    ${calMarkup}
-    <text x="28" y="220" font-size="11.5" fill="${p.muted}">Highlighted squares trace the longest active commit streak day by day.</text>
-    <g transform="translate(28, 240)">
-      <text x="0" y="12" font-size="11" fill="${p.muted}">Less</text>
-      ${p.levels.map((col, idx) => `<rect x="${36 + idx * 17}" y="1" width="13" height="13" rx="2.5" fill="${col}"/>`).join('')}
-      <text x="128" y="12" font-size="11" fill="${p.muted}">More</text>
-    </g>
-    ${summaryMarkup}
-  `;
-
-  return wrapSvg({
-    width: W,
-    height: H,
-    title: 'Contribution Calendar & Streaks',
-    desc: `${totalStr} contributions; longest streak ${longStr}`,
-    textForFont: `YEARLY CONTRIBUTION GRAPH & STREAKS Sample data TOTAL CONTRIBUTIONS CURRENT STREAK LONGEST STREAK Past 52 weeks Less More Highlighted squares trace the longest active commit streak day by day. ${totalStr} ${currStr} ${longStr} ${currDates} ${longDates} ${gh.username}`,
-    styles,
-    body,
-  });
-}
-
-// 7A. PROJECTS HEADING CARD (1280x76)
-async function renderProjectsHeading(config, mode) {
-  const p = getPalette(config.accent, mode);
-  const W = 1280;
-  const H = 76;
-
-  const body = `
-    ${cardFrame(W, H, p)}
-    <rect x="24" y="33" width="10" height="10" rx="2.5" fill="${p.accent}"/>
-    <text x="44" y="43" font-size="15" font-weight="700" fill="${p.text}">FEATURED REPOSITORIES</text>
-    <text x="${W - 30}" y="43" font-size="12" text-anchor="end" fill="${p.muted}">CLICK ANY CARD TO OPEN REPO →</text>
-  `;
-
-  return wrapSvg({
-    width: W,
-    height: H,
-    title: 'Featured Repositories',
-    desc: 'Section heading for pinned projects',
-    textForFont: 'FEATURED REPOSITORIES CLICK ANY CARD TO OPEN REPO →',
-    styles: '',
-    body,
-  });
-}
-
-// 7B. PROJECT CARD (630x220 half width)
-async function renderProjectCard(project, idx, mode, accent) {
-  const p = getPalette(accent, mode);
-  const W = 630;
-  const H = 220;
-  const lines = wrapText(project.description, 52, 2);
-
-  let tagsMarkup = '';
-  let tagX = 28;
-  (project.tags || []).slice(0, 3).forEach((tag) => {
-    const tagW = Math.max(54, tag.length * 8.2 + 20);
-    tagsMarkup += `
-      <rect x="${tagX}" y="166" width="${tagW}" height="26" rx="6" fill="${p.badgeBg}" stroke="${p.border}" stroke-width="1"/>
-      <text x="${tagX + tagW / 2}" y="183" font-size="11.5" font-weight="700" text-anchor="middle" fill="${p.muted}">${esc(tag)}</text>
-    `;
-    tagX += tagW + 10;
-  });
-
-  // Animated corner indicator squares
-  const squares = [0, 1, 2, 3]
-    .map(
-      (s) =>
-        `<rect class="proj-sq" x="${W - 92 + s * 17}" y="26" width="12" height="12" rx="2.5" fill="${p.levels[Math.min(4, s + 1)]}" style="animation-delay:${(idx * 0.15 + s * 0.08).toFixed(2)}s"/>`
+  const squaresSvg = weeks
+    .map((week, wIdx) =>
+      (week.contributionDays || [])
+        .map((day, dIdx) => {
+          const x = (ox + wIdx * (sq + gap)).toFixed(1);
+          const y = (oy + dIdx * (sq + gap)).toFixed(1);
+          const inLongest = longestStart && longestEnd && day.date >= longestStart && day.date <= longestEnd;
+          const fill = inLongest ? t.cyanSoft : levelMap[day.contributionLevel] || t.heatmap[0];
+          const stroke = inLongest ? ` stroke="${t.textPrimary}" stroke-opacity="0.35" stroke-width="0.7"` : '';
+          return `<rect x="${x}" y="${y}" width="${sq}" height="${sq}" rx="3"${stroke} fill="${fill}"/>`;
+        })
+        .join('')
     )
     .join('');
 
-  const styles = `
-    .proj-sq {
-      transform-box: fill-box;
-      transform-origin: center;
-      animation: projBlink 12s ease-in-out infinite;
-    }
-    @keyframes projBlink {
-      0%, 70% { opacity: 1; transform: scale(1); }
-      75% { opacity: 0.15; transform: scale(0.4); }
-      88%, 100% { opacity: 1; transform: scale(1); }
-    }
-  `;
+  const kpis = [
+    { label: 'TOTAL CONTRIBUTIONS', val: `${gh.calendar?.totalContributions ?? gh.stats.totalContributions}`, sub: 'Last 52 weeks', y: 96 },
+    { label: 'CURRENT STREAK', val: `${gh.streaks?.current?.count ?? 0}d`, sub: fmtDateRange(gh.streaks?.current), y: 158 },
+    { label: 'LONGEST STREAK', val: `${gh.streaks?.longest?.count ?? 0}d`, sub: fmtDateRange(gh.streaks?.longest), y: 220, highlight: true },
+  ];
+
+  const kpiSvg = kpis
+    .map(
+      (k) => `
+      <rect x="46" y="${k.y}" width="260" height="52" rx="10" fill="${t.glassCard}" stroke="${k.highlight ? t.cyanSoft : t.border}"/>
+      <text x="62" y="${k.y + 20}" fill="${k.highlight ? t.cyanSoft : t.textMuted}" font-size="9.5" font-weight="700" letter-spacing="0.8" class="mono">${esc(k.label)}</text>
+      <text x="62" y="${k.y + 40}" fill="${t.textSecondary}" font-size="10.5" class="sans">${esc(k.sub)}</text>
+      <text x="292" y="${k.y + 37}" text-anchor="end" fill="${k.highlight ? t.cyanSoft : t.textPrimary}" font-size="20" font-weight="800" class="orb">${esc(k.val)}</text>
+    `
+    )
+    .join('');
+
+  const sampleBadge = gh.isSample
+    ? `<rect x="1128" y="34" width="106" height="24" rx="6" fill="${t.glassElevated}" stroke="${t.border}"/><text x="1181" y="50" text-anchor="middle" fill="${t.amber}" font-size="10" font-weight="700" class="mono">SAMPLE DATA</text>`
+    : `<rect x="1084" y="34" width="150" height="24" rx="6" fill="${t.emeraldBg}" stroke="${t.emeraldBorder}"/><text x="1159" y="50" text-anchor="middle" fill="${t.emeraldSoft}" font-size="10" font-weight="700" class="mono">PRIVATE + PUBLIC</text>`;
 
   const body = `
-    ${cardFrame(W, H, p)}
-    <rect x="28" y="26" width="10" height="10" rx="2.5" fill="${p.accent}"/>
-    <text x="48" y="37" font-size="18" font-weight="700" fill="${p.text}">${esc(project.name)}</text>
-    ${squares}
-
-    <text x="28" y="78" font-size="13.5" fill="${p.muted}">${esc(lines[0] || '')}</text>
-    ${lines[1] ? `<text x="28" y="100" font-size="13.5" fill="${p.muted}">${esc(lines[1])}</text>` : ''}
-
-    <circle cx="34" cy="138" r="5.5" fill="${project.languageColor || p.accent}"/>
-    <text x="48" y="142" font-size="12.5" font-weight="700" fill="${p.text}">${esc(project.language)}</text>
-    <text x="${W - 28}" y="142" font-size="12" text-anchor="end" fill="${p.accent}">OPEN REPO →</text>
-
-    ${tagsMarkup}
+    <text x="46" y="42" fill="${t.brandSoft}" font-size="11" font-weight="700" letter-spacing="1.4" class="mono">• CONSISTENCY &amp; HEATMAP // 52 WEEKS</text>
+    <text x="46" y="74" fill="${t.textPrimary}" font-size="23" font-weight="800" letter-spacing="1" class="orb">CONTRIBUTION ACTIVITY.</text>
+    ${sampleBadge}
+    ${kpiSvg}
+    <rect x="322" y="88" width="912" height="148" rx="12" fill="${t.glassCard}" stroke="${t.border}"/>
+    ${squaresSvg}
+    <text x="336" y="256" fill="${t.textMuted}" font-size="10.5" class="mono">HIGHLIGHTED CYAN SQUARES: LONGEST STREAK WINDOW</text>
+    <text x="1096" y="256" text-anchor="end" fill="${t.textMuted}" font-size="10.5" class="mono">LESS</text>
+    ${t.heatmap.map((c, idx) => `<rect x="${1104 + idx * 14}" y="246" width="11" height="11" rx="2.5" fill="${c}"/>`).join('')}
+    <text x="1182" y="256" fill="${t.textMuted}" font-size="10.5" class="mono">MORE</text>
   `;
 
-  return wrapSvg({
-    width: W,
-    height: H,
-    title: project.name,
-    desc: project.description,
-    textForFont: `${project.name} ${project.description} ${project.language} ${(project.tags || []).join(' ')} OPEN REPO →`,
-    styles,
+  return wrapCardSvg({
+    id: 'streak',
+    width: 1280,
+    height: 288,
+    mode,
+    usedText: `CONSISTENCY HEATMAP CONTRIBUTION ACTIVITY SAMPLE DATA PRIVATE PUBLIC HIGHLIGHTED CYAN SQUARES LONGEST STREAK WINDOW LESS MORE ${kpis.map((k) => `${k.label} ${k.val} ${k.sub}`).join(' ')}`,
+    fontFamilies: ['orbitron', 'mono', 'sans'],
     body,
   });
 }
 
-// 8. LINK BUTTON CARD (300x84)
-async function renderLinkCard(link, idx, mode, accent) {
-  const p = getPalette(accent, mode);
-  const W = 300;
-  const H = 84;
-
-  const styles = `
-    .link-dot {
-      transform-box: fill-box;
-      transform-origin: center;
-      animation: linkPulse 12s ease-in-out infinite;
-    }
-    @keyframes linkPulse {
-      0%, 70%, 92%, 100% { opacity: 1; transform: scale(1); }
-      75% { opacity: 0.2; transform: scale(0.4); }
-      86% { opacity: 1; transform: scale(1.1); }
-    }
-  `;
+// ============================================================================
+// 11. FOOTER CARD (1280 x 106)
+// ============================================================================
+async function renderFooterCard(mode) {
+  const t = getTheme(mode);
+  const textA = '❯ "Committed to applying technical expertise and problem-solving skills to real-world challenges."';
+  const textB = 'SYSTEM ONLINE • AUTO LIGHT/DARK THEME';
 
   const body = `
-    ${cardFrame(W, H, p)}
-    <rect x="16" y="16" width="52" height="52" rx="12" fill="${p.tileBg}" stroke="${p.border}" stroke-width="1"/>
-    ${renderIconSvg(link.slug, link.customIcon, 29, 29, 26, p.accent)}
-    <text x="84" y="40" font-size="16" font-weight="700" fill="${p.text}">${esc(link.label)}</text>
-    <text x="84" y="60" font-size="11.5" fill="${p.muted}">CONNECT →</text>
-    <rect class="link-dot" x="${W - 28}" y="36" width="10" height="10" rx="2.5" fill="${p.accent}" style="animation-delay:${(idx * 0.14).toFixed(2)}s"/>
+    <text x="46" y="46" fill="${t.textPrimary}" font-size="14" font-weight="600" class="sans">${esc(textA)}</text>
+    <text x="46" y="76" fill="${t.textMuted}" font-size="11" letter-spacing="0.9" class="mono">© 2026 VIPIN B B · PORTFOLIO DESIGN SYSTEM // KUSHALNAGAR, KARNATAKA</text>
+    <rect x="920" y="34" width="314" height="36" rx="9" fill="${t.glassCard}" stroke="${t.border}"/>
+    <circle cx="940" cy="52" r="4" fill="${t.emeraldSoft}" class="dot-pulse"/>
+    <text x="954" y="56" fill="${t.emeraldSoft}" font-size="11" font-weight="700" letter-spacing="0.8" class="mono">${esc(textB)}</text>
   `;
 
-  return wrapSvg({
-    width: W,
-    height: H,
-    title: `${link.label} link`,
-    desc: link.url,
-    textForFont: `${link.label} CONNECT →`,
-    styles,
+  return wrapCardSvg({
+    id: 'footer',
+    width: 1280,
+    height: 106,
+    mode,
+    usedText: `${textA} ${textB} © 2026 VIPIN B B · PORTFOLIO DESIGN SYSTEM // KUSHALNAGAR, KARNATAKA`,
+    fontFamilies: ['mono', 'sans'],
     body,
   });
 }
 
-// 9. FOOTER CARD (1280x112)
-async function renderFooterCard(config, mode) {
-  const p = getPalette(config.accent, mode);
-  const W = 1280;
-  const H = 112;
-  const barCount = 24;
-  const startX = 330;
-  let bars = '';
+// ============================================================================
+// README + LOCAL PREVIEW GENERATOR
+// ============================================================================
+function pictureTag(cardBase, alt, width) {
+  return `<picture><source media="(prefers-color-scheme: dark)" srcset="./profile/cards/${cardBase}-dark.svg"><source media="(prefers-color-scheme: light)" srcset="./profile/cards/${cardBase}-light.svg"><img alt="${esc(alt)}" src="./profile/cards/${cardBase}-dark.svg" width="${width}"></picture>`;
+}
 
-  for (let i = 0; i < barCount; i += 1) {
-    const bx = startX + i * 24;
-    const delay = (0.2 + i * 0.055).toFixed(2);
-    bars += `<rect x="${bx}" y="46" width="18" height="18" rx="4" fill="${p.levels[0]}"/>`;
-    bars += `<rect class="bar-fill" x="${bx}" y="46" width="18" height="18" rx="4" fill="${p.levels[Math.min(4, Math.floor(i / 6) + 1)]}" style="animation-delay:${delay}s"/>`;
+function buildReadme() {
+  const linkTags = config.links
+    .map(
+      (link, idx) =>
+        `<a href="${esc(link.url)}">${pictureTag(`link-${idx + 1}`, `${link.label}: ${link.sublabel}`, '24%')}</a>`
+    )
+    .join('\n  ');
+
+  const projectRows = [];
+  for (let i = 0; i < config.projects.length; i += 2) {
+    const pair = config.projects.slice(i, i + 2);
+    const rowHtml = pair
+      .map(
+        (proj, offset) =>
+          `<a href="${esc(proj.liveUrl)}">${pictureTag(`project-${i + offset + 1}`, `${proj.title} — ${proj.subtitle}`, '49%')}</a>`
+      )
+      .join('\n  ');
+    projectRows.push(`<p align="center">\n  ${rowHtml}\n</p>`);
   }
 
-  const styles = `
-    .bar-fill {
-      transform-box: fill-box;
-      transform-origin: center;
-      animation: barProgress 12s ease-in-out infinite;
-    }
-    .done-text {
-      animation: doneReveal 12s ease-in-out infinite;
-    }
-    @keyframes barProgress {
-      0%, 70% { opacity: 1; transform: scale(1); }
-      75% { opacity: 0; transform: scale(0.3); }
-      88%, 100% { opacity: 1; transform: scale(1); }
-    }
-    @keyframes doneReveal {
-      0%, 70%, 92%, 100% { opacity: 1; }
-      75%, 86% { opacity: 0.25; }
-    }
-  `;
+  const certRows = [];
+  for (let i = 0; i < config.certifications.length; i += 2) {
+    const pair = config.certifications.slice(i, i + 2);
+    const rowHtml = pair
+      .map(
+        (cert, offset) =>
+          `<a href="${esc(cert.verifyUrl)}">${pictureTag(`cert-${i + offset + 1}`, `${cert.fullTitle} — ${cert.issuer}`, '49%')}</a>`
+      )
+      .join('\n  ');
+    certRows.push(`<p align="center">\n  ${rowHtml}\n</p>`);
+  }
 
-  const body = `
-    ${cardFrame(W, H, p)}
-    <rect x="28" y="49" width="12" height="12" rx="3" fill="${p.accent}"/>
-    <text x="50" y="60" font-size="15" font-weight="700" fill="${p.text}">$ git push origin main</text>
-    ${bars}
-    <text class="done-text" x="${W - 32}" y="60" font-size="14.5" font-weight="700" text-anchor="end" fill="${p.accent}">Everything up-to-date</text>
-  `;
+  const indexRows = config.projects
+    .map((proj) => {
+      const repoCell = proj.repoUrl ? `[Code](${proj.repoUrl})` : `*${proj.visibility}*`;
+      const stackCell = proj.tags.map((t) => `\`${t}\``).join(' ');
+      return `| **${proj.title}** | ${proj.subtitle} | ${stackCell} | [Live Demo](${proj.liveUrl}) | ${repoCell} |`;
+    })
+    .join('\n');
 
-  return wrapSvg({
-    width: W,
-    height: H,
-    title: 'Footer — git push origin main',
-    desc: 'Everything up-to-date',
-    textForFont: '$ git push origin main Everything up-to-date',
-    styles,
-    body,
-  });
-}
+  const certTableRows = config.certifications
+    .map((c) => `| **${c.fullTitle}** | ${c.issuer} | ${c.date} | [Verify Credential](${c.verifyUrl}) |`)
+    .join('\n');
 
-function pictureTag(prefix, name, alt, widthAttr = '100%') {
-  return `<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="${prefix}/${name}-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="${prefix}/${name}-light.svg">
-  <img alt="${esc(alt)}" src="${prefix}/${name}-dark.svg" width="${widthAttr}">
-</picture>`;
-}
+  return `<p align="center">
+  ${pictureTag('hero', `${config.name} — Software Developer & MCA Graduate Portfolio Hero`, '100%')}
+</p>
 
-function buildReadme(config, prefix) {
-  const projects = config.projects.slice(0, 4);
-  const links = config.links.slice(0, 4);
+<p align="center">
+  ${linkTags}
+</p>
 
-  const projectLink = (proj, idx) =>
-    `<a href="${esc(proj.url)}">${pictureTag(prefix, `project-${idx + 1}`, `${proj.name} — ${proj.description}`, '49%')}</a>`;
+<p align="center">
+  ${pictureTag('about', 'Experience at Promenant Innovation Labs & India Post, Education & Languages', '100%')}
+</p>
 
-  const linkButton = (lnk, idx) =>
-    `<a href="${esc(lnk.url)}">${pictureTag(prefix, `links-${idx + 1}`, `${lnk.label} profile link`, '23%')}</a>`;
+<p align="center">
+  ${pictureTag('stack', 'Core Tech Stack & Engineering Tooling', '100%')}
+</p>
 
-  return `<div align="center">
+<p align="center">
+  ${pictureTag('projects-heading', 'Featured Engineering Projects', '100%')}
+</p>
 
-${pictureTag(prefix, 'header', `${config.headerName} animated GitHub profile header`, '100%')}
+${projectRows.join('\n\n')}
+
+<details>
+<summary><strong>Quick Links: Live Demos &amp; Open-Source Repositories (All 8 Projects)</strong></summary>
 
 <br>
 
-${pictureTag(prefix, 'about', `About ${config.headerName} presented as a git log timeline`, '100%')}
+| Project | Highlight | Stack | Live | Repository |
+| :--- | :--- | :--- | :---: | :---: |
+${indexRows}
+
+</details>
+
+<p align="center">
+  ${pictureTag('certs-heading', 'Verified Certifications & Skill Badges', '100%')}
+</p>
+
+${certRows.join('\n\n')}
+
+<details>
+<summary><strong>Credential Verification Table &amp; Google Cloud Profile</strong></summary>
 
 <br>
 
-${pictureTag(prefix, 'stack', `Technical stack: ${config.stack.map((s) => s.name).join(', ')}`, '100%')}
+| Credential | Issuer | Earned | Verification |
+| :--- | :--- | :---: | :---: |
+${certTableRows}
 
-<br>
+> Google Cloud Skills Public Profile: [vipin-dev3 Public Profile](https://www.skills.google/public_profiles/13b98af3-7825-4eff-a7dd-e2d66bd0b571) *(Bronze League · 738 points)*
 
-${pictureTag(prefix, 'stats', 'GitHub commits, PRs, issues, stars, and repositories tower chart', '49%')}
-${pictureTag(prefix, 'languages', 'Top languages 10x10 percentage grid', '49%')}
+</details>
 
-<br>
+<p align="center">
+  ${pictureTag('stats', 'GitHub Live GraphQL Stats', '49%')}
+  ${pictureTag('languages', 'Top Programming Languages Distribution', '49%')}
+</p>
 
-${pictureTag(prefix, 'streak', 'Yearly GitHub contribution graph and longest streak card', '100%')}
+<p align="center">
+  ${pictureTag('streak', '52-Week GitHub Contribution Graph and Streak', '100%')}
+</p>
 
-<br>
-
-${pictureTag(prefix, 'projects-heading', 'Featured repositories heading', '100%')}
-
-<br>
-
-${projectLink(projects[0], 0)}
-${projectLink(projects[1], 1)}
-
-<br>
-
-${projectLink(projects[2], 2)}
-${projectLink(projects[3], 3)}
-
-<br>
-
-${links.map((l, idx) => linkButton(l, idx)).join('\n')}
-
-<br>
-
-${pictureTag(prefix, 'footer', 'git push origin main — Everything up-to-date', '100%')}
-
-</div>
+<p align="center">
+  ${pictureTag('footer', 'Vipin B B GitHub Profile Footer', '100%')}
+</p>
 `;
 }
 
-function buildPreviewHtml(config, prefixFromProfileDir) {
-  const accentHex = getPalette(config.accent, 'dark').accent;
-  const cards = (mode) => `
-    <div class="stack">
-      <img src="${prefixFromProfileDir}/header-${mode}.svg" class="full" alt="Header"/>
-      <img src="${prefixFromProfileDir}/about-${mode}.svg" class="full" alt="About"/>
-      <img src="${prefixFromProfileDir}/stack-${mode}.svg" class="full" alt="Stack"/>
-      <div class="pair">
-        <img src="${prefixFromProfileDir}/stats-${mode}.svg" alt="Stats"/>
-        <img src="${prefixFromProfileDir}/languages-${mode}.svg" alt="Languages"/>
-      </div>
-      <img src="${prefixFromProfileDir}/streak-${mode}.svg" class="full" alt="Streak"/>
-      <img src="${prefixFromProfileDir}/projects-heading-${mode}.svg" class="full" alt="Projects Heading"/>
-      <div class="pair">
-        <img src="${prefixFromProfileDir}/project-1-${mode}.svg" alt="Project 1"/>
-        <img src="${prefixFromProfileDir}/project-2-${mode}.svg" alt="Project 2"/>
-      </div>
-      <div class="pair">
-        <img src="${prefixFromProfileDir}/project-3-${mode}.svg" alt="Project 3"/>
-        <img src="${prefixFromProfileDir}/project-4-${mode}.svg" alt="Project 4"/>
-      </div>
-      <div class="links">
-        <img src="${prefixFromProfileDir}/links-1-${mode}.svg" alt="Link 1"/>
-        <img src="${prefixFromProfileDir}/links-2-${mode}.svg" alt="Link 2"/>
-        <img src="${prefixFromProfileDir}/links-3-${mode}.svg" alt="Link 3"/>
-        <img src="${prefixFromProfileDir}/links-4-${mode}.svg" alt="Link 4"/>
-      </div>
-      <img src="${prefixFromProfileDir}/footer-${mode}.svg" class="full" alt="Footer"/>
-    </div>
-  `;
+function buildPreviewHtml() {
+  const sections = [
+    ['hero', '100%'],
+    ['links', '24%'],
+    ['about', '100%'],
+    ['stack', '100%'],
+    ['projects-heading', '100%'],
+    ...Array.from({ length: Math.ceil(config.projects.length / 2) }, (_, r) => [`proj-row-${r}`, 'pair', r]),
+    ['certs-heading', '100%'],
+    ...Array.from({ length: Math.ceil(config.certifications.length / 2) }, (_, r) => [`cert-row-${r}`, 'certpair', r]),
+    ['stats-pair', 'statspair'],
+    ['streak', '100%'],
+    ['footer', '100%'],
+  ];
+
+  function renderPane(mode) {
+    return sections
+      .map((entry) => {
+        if (entry[0] === 'links') {
+          return `<div class="row">${config.links
+            .map((_, i) => `<img src="./cards/link-${i + 1}-${mode}.svg" style="width:24%">`)
+            .join('')}</div>`;
+        }
+        if (entry[1] === 'pair') {
+          const r = entry[2];
+          return `<div class="row">${[0, 1]
+            .map((o) =>
+              config.projects[r * 2 + o]
+                ? `<img src="./cards/project-${r * 2 + o + 1}-${mode}.svg" style="width:49%">`
+                : ''
+            )
+            .join('')}</div>`;
+        }
+        if (entry[1] === 'certpair') {
+          const r = entry[2];
+          return `<div class="row">${[0, 1]
+            .map((o) =>
+              config.certifications[r * 2 + o]
+                ? `<img src="./cards/cert-${r * 2 + o + 1}-${mode}.svg" style="width:49%">`
+                : ''
+            )
+            .join('')}</div>`;
+        }
+        if (entry[1] === 'statspair') {
+          return `<div class="row"><img src="./cards/stats-${mode}.svg" style="width:49%"><img src="./cards/languages-${mode}.svg" style="width:49%"></div>`;
+        }
+        return `<img src="./cards/${entry[0]}-${mode}.svg" style="width:100%">`;
+      })
+      .join('\n');
+  }
 
   return `<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"/>
-  <title>GitHub Profile Cards Preview — ${esc(config.headerName)}</title>
-  <style>
-    body { margin: 0; font-family: system-ui, sans-serif; background: #0d1117; color: #e6edf3; padding: 24px; }
-    .tabs { max-width: 896px; margin: 0 auto 16px; display: flex; gap: 10px; align-items: center; }
-    button { padding: 8px 16px; border-radius: 8px; border: 1px solid #30363d; background: #161b22; color: #e6edf3; cursor: pointer; font-weight: 600; }
-    button.active { background: ${accentHex}; border-color: ${accentHex}; color: #fff; }
-    .frame { max-width: 896px; margin: 0 auto; padding: 24px; border-radius: 12px; border: 1px solid #30363d; }
-    .frame.light { background: #ffffff; border-color: #d0d7de; }
-    .frame.dark { background: #0d1117; }
-    .stack { display: flex; flex-direction: column; gap: 12px; }
-    .full { width: 100%; display: block; }
-    .pair { display: flex; justify-content: space-between; gap: 12px; }
-    .pair img { width: 49%; display: block; }
-    .links { display: flex; justify-content: space-between; gap: 10px; }
-    .links img { width: 23.5%; display: block; }
-    .hidden { display: none; }
-  </style>
+<meta charset="utf-8">
+<title>${esc(config.name)} — Portfolio-Themed GitHub Profile Preview</title>
+<style>
+  body { margin: 0; font-family: system-ui, sans-serif; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; }
+  .col { padding: 20px 24px; display: flex; flex-direction: column; gap: 10px; }
+  .dark { background: #0d1117; color: #e6edf3; }
+  .light { background: #ffffff; color: #1f2328; border-left: 1px solid #d0d7de; }
+  .col > h2 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.7; }
+  .row { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  img { display: block; border-radius: 12px; }
+</style>
 </head>
 <body>
-  <div class="tabs">
-    <button id="btn-dark" class="active" onclick="setMode('dark')">Dark Mode (GitHub 896px)</button>
-    <button id="btn-light" onclick="setMode('light')">Light Mode (GitHub 896px)</button>
+  <div class="grid">
+    <div class="col dark"><h2>Dark Mode (#0d1117)</h2>${renderPane('dark')}</div>
+    <div class="col light"><h2>Light Mode (#ffffff)</h2>${renderPane('light')}</div>
   </div>
-  <div id="view-dark" class="frame dark">${cards('dark')}</div>
-  <div id="view-light" class="frame light hidden">${cards('light')}</div>
-  <script>
-    function setMode(m) {
-      document.getElementById('view-dark').classList.toggle('hidden', m !== 'dark');
-      document.getElementById('view-light').classList.toggle('hidden', m !== 'light');
-      document.getElementById('btn-dark').classList.toggle('active', m === 'dark');
-      document.getElementById('btn-light').classList.toggle('active', m === 'light');
-    }
-  </script>
 </body>
-</html>`;
+</html>\n`;
+}
+
+function validateSvg(svg, filename) {
+  if (!svg.startsWith('<svg ') || !svg.trimEnd().endsWith('</svg>')) {
+    throw new Error(`Invalid SVG root in ${filename}`);
+  }
+  const openCount = (svg.match(/<svg[\s>]/g) || []).length;
+  const closeCount = (svg.match(/<\/svg>/g) || []).length;
+  if (openCount !== 1 || closeCount !== 1) {
+    throw new Error(`Unbalanced <svg> tags in ${filename}`);
+  }
 }
 
 async function main() {
-  const args = parseArgs(process.argv.slice(2));
-  const config = JSON.parse(fs.readFileSync(args.config, 'utf8'));
-  const gh = loadGithubData(config.username);
-  const avatarPath = path.isAbsolute(config.avatar)
-    ? config.avatar
-    : path.join(ROOT_DIR, config.avatar);
-
-  const mosaic = await buildPhotoMosaic(avatarPath, config.avatarCrop || {});
-  fs.mkdirSync(args.outDir, { recursive: true });
-
-  const writeCard = async (name, svgPromise) => {
-    const svg = await svgPromise;
-    fs.writeFileSync(path.join(args.outDir, name), svg, 'utf8');
-  };
-
-  for (const mode of ['light', 'dark']) {
-    await writeCard(`header-${mode}.svg`, renderHeaderCard(config, mosaic, mode));
-    await writeCard(`about-${mode}.svg`, renderAboutCard(config, mode));
-    await writeCard(`stack-${mode}.svg`, renderStackCard(config, mode));
-    await writeCard(`stats-${mode}.svg`, renderStatsCard(gh, mode, config.accent));
-    await writeCard(`languages-${mode}.svg`, renderLanguagesCard(gh, mode, config.accent));
-    await writeCard(`streak-${mode}.svg`, renderStreakCard(gh, mode, config.accent));
-    await writeCard(`projects-heading-${mode}.svg`, renderProjectsHeading(config, mode));
-
-    const projects = config.projects.slice(0, 4);
-    for (let i = 0; i < projects.length; i += 1) {
-      await writeCard(
-        `project-${i + 1}-${mode}.svg`,
-        renderProjectCard(projects[i], i, mode, config.accent)
-      );
+  if (fs.existsSync(cardsDir)) {
+    for (const old of fs.readdirSync(cardsDir)) {
+      if (old.endsWith('.svg')) fs.unlinkSync(path.join(cardsDir, old));
     }
-
-    const links = config.links.slice(0, 4);
-    for (let i = 0; i < links.length; i += 1) {
-      await writeCard(`links-${i + 1}-${mode}.svg`, renderLinkCard(links[i], i, mode, config.accent));
-    }
-
-    await writeCard(`footer-${mode}.svg`, renderFooterCard(config, mode));
+  } else {
+    fs.mkdirSync(cardsDir, { recursive: true });
   }
 
-  fs.writeFileSync(args.readmePath, buildReadme(config, args.cardRelPrefix), 'utf8');
+  const gh = loadGithubData();
+  const tasks = [];
 
-  const previewDir = path.dirname(args.previewPath);
-  const relCardsFromPreview = path.relative(previewDir, args.outDir).replace(/\\/g, '/');
-  fs.writeFileSync(args.previewPath, buildPreviewHtml(config, relCardsFromPreview), 'utf8');
+  for (const mode of ['dark', 'light']) {
+    tasks.push({ name: `hero-${mode}.svg`, promise: renderHeroCard(mode) });
+    config.links.forEach((link, idx) =>
+      tasks.push({ name: `link-${idx + 1}-${mode}.svg`, promise: renderLinkCard(link, idx, mode) })
+    );
+    tasks.push({ name: `about-${mode}.svg`, promise: renderAboutCard(mode) });
+    tasks.push({ name: `stack-${mode}.svg`, promise: renderStackCard(mode) });
+    tasks.push({
+      name: `projects-heading-${mode}.svg`,
+      promise: renderSectionHeadingCard(
+        'projects-heading',
+        `PROOF OF WORK // 0${config.projects.length} PRODUCTION BUILDS`,
+        'FEATURED ENGINEERING PROJECTS.',
+        mode
+      ),
+    });
+    config.projects.forEach((proj, idx) =>
+      tasks.push({ name: `project-${idx + 1}-${mode}.svg`, promise: renderProjectCard(proj, idx, mode) })
+    );
+    tasks.push({
+      name: `certs-heading-${mode}.svg`,
+      promise: renderSectionHeadingCard(
+        'certs-heading',
+        'VERIFIED CREDENTIALS // AI, CLOUD & SECURITY',
+        'CERTIFICATIONS & SKILL BADGES.',
+        mode
+      ),
+    });
+    config.certifications.forEach((cert, idx) =>
+      tasks.push({ name: `cert-${idx + 1}-${mode}.svg`, promise: renderCertCard(cert, idx, mode) })
+    );
+    tasks.push({ name: `stats-${mode}.svg`, promise: renderStatsCard(gh, mode) });
+    tasks.push({ name: `languages-${mode}.svg`, promise: renderLanguagesCard(gh, mode) });
+    tasks.push({ name: `streak-${mode}.svg`, promise: renderStreakCard(gh, mode) });
+    tasks.push({ name: `footer-${mode}.svg`, promise: renderFooterCard(mode) });
+  }
 
-  console.log(`[render] Generated 34 validated SVG cards in ${path.relative(ROOT_DIR, args.outDir)}`);
-  console.log(`[render] Wrote ${path.relative(ROOT_DIR, args.readmePath)} and ${path.relative(ROOT_DIR, args.previewPath)}`);
+  const results = await Promise.all(
+    tasks.map(async (t) => {
+      const svg = await t.promise;
+      validateSvg(svg, t.name);
+      fs.writeFileSync(path.join(cardsDir, t.name), svg, 'utf8');
+      return t.name;
+    })
+  );
+
+  fs.writeFileSync(path.join(rootDir, 'README.md'), buildReadme(), 'utf8');
+  fs.writeFileSync(path.join(__dirname, 'preview.html'), buildPreviewHtml(), 'utf8');
+  console.log(`Generated ${results.length} validated Portfolio-themed SVG cards in profile/cards`);
 }
 
 main().catch((err) => {
-  console.error('[render] Failed:', err);
+  console.error(err);
   process.exit(1);
 });

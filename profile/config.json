@@ -1,107 +1,255 @@
 {
   "username": "vipin-dev3",
-  "headerName": "VIPIN BB",
-  "role": "Full-stack & Flutter developer building modern web apps",
-  "location": "Karnataka, India",
-  "avatar": "profile/avatar.jpg",
-  "avatarCrop": {
-    "focus": "appa-full",
-    "backgroundRemoval": false,
-    "colorful": true
+  "name": "VIPIN B B",
+  "headline": "HI, I'M VIPIN B B.",
+  "subtitle": "SOFTWARE DEVELOPER & MCA GRADUATE //",
+  "roleHighlight": "FULL-STACK WEB, CROSS-PLATFORM MOBILE (FLUTTER) & BLOCKCHAIN",
+  "bio": "MCA graduate (9.01 CGPA) from St. Philomena College, Mysore. Experienced in engineering cross-platform Flutter ERP systems, decentralized healthcare protocols, and full-stack web apps.",
+  "location": "Kushalnagar, Karnataka, India",
+  "availability": "AVAILABLE FOR SOFTWARE ENGINEERING // FULL-STACK ROLES",
+  "metrics": {
+    "mcaCgpa": "9.01",
+    "mcaLabel": "MCA CGPA (St. Philomena)",
+    "bscCgpa": "8.54",
+    "bscLabel": "B.Sc (PCM) CGPA",
+    "projectsCount": "08",
+    "languagesSpoken": "Kannada · English · Hindi · Malayalam · Tamil"
   },
-  "accent": "blue",
-  "about": [
+  "experience": [
     {
-      "message": "feat: building AI agentic systems & interactive web apps",
-      "date": "2026-12"
+      "badge": "INTERNSHIP • MAY – AUG 2026",
+      "role": "Software Developer Intern",
+      "org": "Promenant Innovation Labs Pvt. Ltd.",
+      "location": "Bangalore, India (Remote)",
+      "summary": "Engineered the Inventory Management Application (IMA), a cross-platform Flutter, Node.js & PostgreSQL ERP mobile system with HSN tax tracking and barcode inventory."
     },
     {
-      "message": "learn: mastering ADK, MCP & GenAI workflows (Google/Claude/OpenAI)",
-      "date": "2026-12"
+      "badge": "LEADERSHIP • MAY 2021 – OCT 2023",
+      "role": "Branch Post Master (BPM)",
+      "org": "India Post — Somwarpet Sub Division",
+      "location": "Kodagu, Karnataka",
+      "summary": "Directed daily branch operations, postal banking workflows, inventory audits, and fiscal accounting with strict compliance and zero discrepancies."
+    }
+  ],
+  "education": [
+    {
+      "degree": "Master of Computer Applications (MCA)",
+      "institution": "St. Philomena College, Mysore",
+      "period": "2024 – 2026",
+      "score": "9.01 CGPA",
+      "focus": "Full-Stack Architecture · Flutter · ML · Blockchain"
     },
     {
-      "message": "ship: launched DesignVault, KeyCraft Arena & IMA Flutter ERP",
-      "date": "2026-08"
-    },
-    {
-      "message": "init: started MCA at St. Philomena College, Mysore (9.01 CGPA)",
-      "date": "2024-08"
+      "degree": "Bachelor of Science (B.Sc in PCM)",
+      "institution": "St. Philomena College, Mysore",
+      "period": "2017 – 2020",
+      "score": "8.54 CGPA",
+      "focus": "Physics · Chemistry · Mathematics"
     }
   ],
   "stack": [
-    { "name": "React", "slug": "react" },
-    { "name": "Vite", "slug": "vite" },
-    { "name": "Tailwind", "slug": "tailwindcss" },
-    { "name": "Flutter", "slug": "flutter" },
-    { "name": "Dart", "slug": "dart" },
-    { "name": "Node.js", "slug": "nodedotjs" },
-    { "name": "Express", "slug": "express" },
-    { "name": "Django", "slug": "django" },
-    { "name": "Python", "slug": "python" },
-    { "name": "JavaScript", "slug": "javascript" },
-    { "name": "TypeScript", "slug": "typescript" },
-    { "name": "PostgreSQL", "slug": "postgresql" },
-    { "name": "Docker", "slug": "docker" },
-    { "name": "Git", "slug": "git" },
-    { "name": "Ethereum", "slug": "ethereum" },
-    { "name": "Java", "slug": "openjdk" }
+    { "name": "Dart", "slug": "dart", "group": "Language" },
+    { "name": "JavaScript", "slug": "javascript", "group": "Language" },
+    { "name": "TypeScript", "slug": "typescript", "group": "Language" },
+    { "name": "Python", "slug": "python", "group": "Language" },
+    { "name": "Java", "slug": "openjdk", "customIcon": "java", "group": "Language" },
+    { "name": "Flutter", "slug": "flutter", "group": "Mobile" },
+    { "name": "React", "slug": "react", "group": "Frontend" },
+    { "name": "Next.js", "slug": "nextdotjs", "group": "Frontend" },
+    { "name": "Node.js", "slug": "nodedotjs", "group": "Backend" },
+    { "name": "Express", "slug": "express", "group": "Backend" },
+    { "name": "Django", "slug": "django", "group": "Backend" },
+    { "name": "Tailwind", "slug": "tailwindcss", "group": "UI" },
+    { "name": "PostgreSQL", "slug": "postgresql", "group": "Database" },
+    { "name": "Docker", "slug": "docker", "group": "DevOps" },
+    { "name": "Git", "slug": "git", "group": "VCS" },
+    { "name": "Ethereum", "slug": "ethereum", "group": "Web3" }
   ],
   "projects": [
     {
-      "name": "Portfolio-VIPIN",
-      "url": "https://github.com/vipin-dev3/Portfolio-VIPIN",
-      "description": "Decoupled React & Vite portfolio with CI, Vitest coverage, and live previews.",
-      "language": "JavaScript",
-      "languageColor": "#F7DF1E",
-      "tags": ["React", "Vite", "Tailwind"]
+      "id": "medaidconnect",
+      "title": "MEDAIDCONNECT",
+      "subtitle": "Medical Emergency Crowdfunding & Escrow",
+      "description": "Multi-platform emergency healthcare platform with doctor-verified campaigns, hospital escrow, and blockchain auditing.",
+      "category": "Full-Stack & Mobile",
+      "host": "Vercel",
+      "liveUrl": "https://mac-web-lake.vercel.app/",
+      "repoUrl": null,
+      "visibility": "Private Repo",
+      "tags": ["Flutter", "Django REST", "React", "PostgreSQL", "Web3"]
     },
     {
-      "name": "Advanced-Calculator",
-      "url": "https://github.com/vipin-dev3/Advanced-Calculator",
-      "description": "OmniCalc Pro v2.0 scientific, bitwise, EMI analyzer & 2D graphing suite.",
-      "language": "TypeScript",
-      "languageColor": "#3178C6",
-      "tags": ["TypeScript", "Canvas", "Math"]
+      "id": "designvault",
+      "title": "DESIGNVAULT ENGINE",
+      "subtitle": "Editorial Web Design & Token Studio",
+      "description": "Curated multi-page editorial design library with live viewport testing (Desktop/Tablet/Mobile) and clean code export.",
+      "category": "Web Apps & Tools",
+      "host": "Render",
+      "liveUrl": "https://designvault.onrender.com",
+      "repoUrl": null,
+      "visibility": "Web App",
+      "tags": ["React", "Vite", "Tailwind", "Framer Motion"]
     },
     {
-      "name": "HubSpace",
-      "url": "https://github.com/vipin-dev3/HubSpace",
-      "description": "Glassmorphic developer tools directory powered by instant Fuse.js search.",
-      "language": "JavaScript",
-      "languageColor": "#F7DF1E",
-      "tags": ["React", "Fuse.js", "UI"]
+      "id": "keycraft-arena",
+      "title": "KEYCRAFT ARENA",
+      "subtitle": "Multi-Tier Adaptive Typing Suite",
+      "description": "High-performance typing trainer adapting across Kids, Youth & Adult modes with real-time WPM telemetry and Web Audio synth.",
+      "category": "Web Apps & Tools",
+      "host": "Vercel",
+      "liveUrl": "https://key-craft-arena.vercel.app/",
+      "repoUrl": null,
+      "visibility": "Private Repo",
+      "tags": ["React", "Vite", "Tailwind", "Web Audio"]
     },
     {
-      "name": "PetPulse",
-      "url": "https://github.com/vipin-dev3/PetPulse",
-      "description": "Pet health passport, vaccination tracker & Emergency Collar QR simulator.",
-      "language": "JavaScript",
-      "languageColor": "#F7DF1E",
-      "tags": ["React", "QR", "HealthTech"]
+      "id": "omnicalc",
+      "title": "OMNICALC PRO V2.0",
+      "subtitle": "Scientific, Bitwise & 2D Graphing Suite",
+      "description": "Multi-engine computation suite featuring scientific functions, HEX/BIN/OCT programmer bitwise ops, EMI & Canvas 2D graphing.",
+      "category": "Web Apps & Tools",
+      "host": "Netlify",
+      "liveUrl": "https://omni-calc-pro.netlify.app/",
+      "repoUrl": "https://github.com/vipin-dev3/Advanced-Calculator",
+      "visibility": "Open Source",
+      "tags": ["React", "TypeScript", "Canvas", "Tailwind"]
+    },
+    {
+      "id": "hubspace",
+      "title": "HUBSPACE",
+      "subtitle": "Central Link Hub & Tools Directory",
+      "description": "Glassmorphic developer tools and AI directory powered by zero-latency Fuse.js fuzzy search, pinned docks & multi-view modes.",
+      "category": "Web Apps & Tools",
+      "host": "GitHub Pages",
+      "liveUrl": "https://vipin-dev3.github.io/HubSpace/",
+      "repoUrl": "https://github.com/vipin-dev3/HubSpace",
+      "visibility": "Open Source",
+      "tags": ["React", "Fuse.js", "Framer Motion", "Tailwind"]
+    },
+    {
+      "id": "petpulse",
+      "title": "PETPULSE PRO",
+      "subtitle": "Pet Health Passport & Collar QR SOS",
+      "description": "Digital pet immunization tracker, nutrition planner, and Emergency Collar QR Simulator with instant GPS alert coordination.",
+      "category": "Web Apps & Tools",
+      "host": "GitHub Pages",
+      "liveUrl": "https://vipin-dev3.github.io/PetPulse/",
+      "repoUrl": "https://github.com/vipin-dev3/PetPulse",
+      "visibility": "Open Source",
+      "tags": ["React", "Vite", "Tailwind", "QR System"]
+    },
+    {
+      "id": "rog",
+      "title": "ARMOURY CRATE // ROG",
+      "subtitle": "Gaming Telemetry HUD & Aura Sync",
+      "description": "ASUS ROG inspired gaming vault featuring simulated GPU/CPU thermals, 5 performance modes, Web Audio synth & Aura RGB sync.",
+      "category": "Web Apps & Tools",
+      "host": "GitHub Pages",
+      "liveUrl": "https://vipin-dev3.github.io/ROG/",
+      "repoUrl": "https://github.com/vipin-dev3/ROG",
+      "visibility": "Open Source",
+      "tags": ["React", "Framer Motion", "Web Audio", "UI"]
+    },
+    {
+      "id": "drawing-archive",
+      "title": "AVATAR — DRAWING ARCHIVE",
+      "subtitle": "Curated Fine Art & Spotlight Gallery",
+      "description": "Exhibition gallery showcasing 26 hand-drawn graphite, charcoal & manga ink works with cursor spotlight & HD inspector.",
+      "category": "Creative & Art",
+      "host": "GitHub Pages",
+      "liveUrl": "https://vipin-dev3.github.io/Drawing-Archive/",
+      "repoUrl": "https://github.com/vipin-dev3/Drawing-Archive",
+      "visibility": "Open Source",
+      "tags": ["React", "HTML5 Canvas", "Framer Motion"]
+    }
+  ],
+  "certifications": [
+    {
+      "title": "MULTI-AGENT SYSTEMS (ADK & MCP)",
+      "fullTitle": "Build Collaborative Multi-Agent Systems with ADK & MCP",
+      "issuer": "Google Cloud Skills Boost",
+      "date": "DEC 12, 2026",
+      "badgeType": "COMPLETION BADGE",
+      "icon": "googlecloud",
+      "accent": "#4285F4",
+      "verifyUrl": "https://www.skills.google/public_profiles/13b98af3-7825-4eff-a7dd-e2d66bd0b571/badges/30285592"
+    },
+    {
+      "title": "INTRODUCTION TO GENERATIVE AI",
+      "fullTitle": "Introduction to Generative AI",
+      "issuer": "Google Cloud Skills Boost",
+      "date": "DEC 10, 2026",
+      "badgeType": "COMPLETION BADGE",
+      "icon": "googlecloud",
+      "accent": "#0EA5E9",
+      "verifyUrl": "https://www.skills.google/public_profiles/13b98af3-7825-4eff-a7dd-e2d66bd0b571/badges/30255803"
+    },
+    {
+      "title": "AI FLUENCY: FRAMEWORK & FOUNDATIONS",
+      "fullTitle": "AI Fluency: Framework and foundations",
+      "issuer": "Claude Academy (Anthropic)",
+      "date": "DEC 10, 2026",
+      "badgeType": "VERIFIED CREDENTIAL",
+      "icon": "anthropic",
+      "accent": "#D97757",
+      "verifyUrl": "https://academy.claude.com/verify/8ef1200d3e9947ce66a4c9d2c21e7662"
+    },
+    {
+      "title": "AI FOUNDATIONS",
+      "fullTitle": "AI Foundations",
+      "issuer": "OpenAI Academy",
+      "date": "DEC 2026",
+      "badgeType": "VERIFIED CREDENTIAL",
+      "icon": "openai",
+      "accent": "#818CF8",
+      "verifyUrl": "https://oaiacademy.credential.net/eea91a5d-6c7c-4c66-a706-029051f6a10d"
+    },
+    {
+      "title": "DATA ANALYTICS WITH PYTHON",
+      "fullTitle": "Data Analytics With Python",
+      "issuer": "NPTEL — SWAYAM",
+      "date": "JAN – MAR 2025",
+      "badgeType": "CERTIFIED COURSEWORK",
+      "icon": "analytics",
+      "accent": "#22C55E",
+      "verifyUrl": "https://github.com/vipin-dev3/Portfolio-VIPIN#certifications"
+    },
+    {
+      "title": "CYBER SECURITY & ETHICAL HACKING",
+      "fullTitle": "Cyber Security And Ethical Hacking",
+      "issuer": "Intensive Security Workshop",
+      "date": "25-HOUR INTENSIVE",
+      "badgeType": "PRACTICAL TRAINING",
+      "icon": "shield",
+      "accent": "#06B6D4",
+      "verifyUrl": "https://github.com/vipin-dev3/Portfolio-VIPIN#certifications"
     }
   ],
   "links": [
     {
-      "label": "Portfolio",
-      "url": "https://portfolio-vipin.onrender.com/",
-      "slug": "vercel",
-      "customIcon": "globe"
-    },
-    {
-      "label": "GitHub",
-      "url": "https://github.com/vipin-dev3",
-      "slug": "github"
-    },
-    {
-      "label": "LinkedIn",
+      "label": "LINKEDIN",
+      "sublabel": "in/vipinbb",
       "url": "https://www.linkedin.com/in/vipinbb/",
       "slug": "linkedin",
       "customIcon": "linkedin"
     },
     {
-      "label": "Email",
+      "label": "EMAIL",
+      "sublabel": "vipinbb1999@gmail.com",
       "url": "mailto:vipinbb1999@gmail.com",
       "slug": "gmail"
+    },
+    {
+      "label": "CLOUD SKILLS",
+      "sublabel": "738 PTS • BRONZE",
+      "url": "https://www.skills.google/public_profiles/13b98af3-7825-4eff-a7dd-e2d66bd0b571",
+      "slug": "googlecloud"
+    },
+    {
+      "label": "PORTFOLIO CODE",
+      "sublabel": "Portfolio-VIPIN",
+      "url": "https://github.com/vipin-dev3/Portfolio-VIPIN",
+      "slug": "github"
     }
   ]
 }

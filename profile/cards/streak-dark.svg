@@ -106,7 +106,7 @@
       <rect x="46" y="96" width="260" height="52" rx="10" fill="#141c30" stroke="#25314d"/>
       <text x="62" y="116" fill="#64748b" font-size="9.5" font-weight="700" letter-spacing="0.8" class="mono">TOTAL CONTRIBUTIONS</text>
       <text x="62" y="136" fill="#94a3b8" font-size="10.5" class="sans">Last 52 weeks</text>
-      <text x="292" y="133" text-anchor="end" fill="#f8fafc" font-size="20" font-weight="800" class="orb">507</text>
+      <text x="292" y="133" text-anchor="end" fill="#f8fafc" font-size="20" font-weight="800" class="orb">523</text>
     
       <rect x="46" y="158" width="260" height="52" rx="10" fill="#141c30" stroke="#25314d"/>
       <text x="62" y="178" fill="#64748b" font-size="9.5" font-weight="700" letter-spacing="0.8" class="mono">CURRENT STREAK</text>

@@ -90,7 +90,7 @@
         <text x="28" y="114" fill="#94a3b8" font-size="11.5" font-weight="700" letter-spacing="0.8" class="mono">COMMITS (1YR)</text>
         <rect x="184" y="101" width="330" height="16" rx="5" fill="#18223a" stroke="#1b253d"/>
         <rect x="184" y="101" width="NaN" height="16" rx="5" fill="#818cf8"/>
-        <text x="602" y="115" text-anchor="end" fill="#f8fafc" font-size="16" font-weight="800" class="orb">491</text>
+        <text x="602" y="115" text-anchor="end" fill="#f8fafc" font-size="16" font-weight="800" class="orb">505</text>
       
         <text x="28" y="154" fill="#94a3b8" font-size="11.5" font-weight="700" letter-spacing="0.8" class="mono">PULL REQUESTS</text>
         <rect x="184" y="141" width="330" height="16" rx="5" fill="#18223a" stroke="#1b253d"/>
@@ -110,7 +110,7 @@
         <text x="28" y="274" fill="#94a3b8" font-size="11.5" font-weight="700" letter-spacing="0.8" class="mono">PUBLIC REPOS</text>
         <rect x="184" y="261" width="330" height="16" rx="5" fill="#18223a" stroke="#1b253d"/>
         <rect x="184" y="261" width="NaN" height="16" rx="5" fill="#6366f1"/>
-        <text x="602" y="275" text-anchor="end" fill="#f8fafc" font-size="16" font-weight="800" class="orb">14</text>
+        <text x="602" y="275" text-anchor="end" fill="#f8fafc" font-size="16" font-weight="800" class="orb">16</text>
       
   
     <rect x="0" y="0" width="160" height="2" fill="#818cf8" class="sweep-line" opacity="0.65"/>

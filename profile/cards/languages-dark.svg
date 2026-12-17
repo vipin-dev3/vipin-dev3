@@ -110,17 +110,17 @@
         <rect x="274" y="125" width="328" height="5" rx="2.5" fill="#18223a"/>
         <rect x="274" y="125" width="NaN" height="5" rx="2.5" fill="#f1e05a"/>
       
-        <circle cx="258" cy="150" r="5.5" fill="#00B4AB"/>
-        <text x="274" y="155" fill="#f8fafc" font-size="13.5" font-weight="600" class="sans">Dart</text>
+        <circle cx="258" cy="150" r="5.5" fill="#3572A5"/>
+        <text x="274" y="155" fill="#f8fafc" font-size="13.5" font-weight="600" class="sans">Python</text>
         <text x="602" y="155" text-anchor="end" fill="#f8fafc" font-size="14" font-weight="700" class="orb">undefined%</text>
         <rect x="274" y="163" width="328" height="5" rx="2.5" fill="#18223a"/>
-        <rect x="274" y="163" width="NaN" height="5" rx="2.5" fill="#00B4AB"/>
+        <rect x="274" y="163" width="NaN" height="5" rx="2.5" fill="#3572A5"/>
       
-        <circle cx="258" cy="188" r="5.5" fill="#3572A5"/>
-        <text x="274" y="193" fill="#f8fafc" font-size="13.5" font-weight="600" class="sans">Python</text>
+        <circle cx="258" cy="188" r="5.5" fill="#00B4AB"/>
+        <text x="274" y="193" fill="#f8fafc" font-size="13.5" font-weight="600" class="sans">Dart</text>
         <text x="602" y="193" text-anchor="end" fill="#f8fafc" font-size="14" font-weight="700" class="orb">undefined%</text>
         <rect x="274" y="201" width="328" height="5" rx="2.5" fill="#18223a"/>
-        <rect x="274" y="201" width="NaN" height="5" rx="2.5" fill="#3572A5"/>
+        <rect x="274" y="201" width="NaN" height="5" rx="2.5" fill="#00B4AB"/>
       
         <circle cx="258" cy="226" r="5.5" fill="#3178c6"/>
         <text x="274" y="231" fill="#f8fafc" font-size="13.5" font-weight="600" class="sans">TypeScript</text>

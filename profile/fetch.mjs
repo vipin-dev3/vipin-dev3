@@ -116,10 +116,25 @@ async function main() {
     }
   }
 
-  const languages = [...languageMap.values()].sort((a, b) => b.size - a.size);
+  const totalLanguageBytes = languages.reduce((sum, l) => sum + (l.size || 0), 0);
+  const enrichedLanguages = languages.map((l) => ({
+    ...l,
+    percent: totalLanguageBytes > 0 ? Math.round((l.size / totalLanguageBytes) * 100) : 0,
+    share: totalLanguageBytes > 0 ? Number(((l.size / totalLanguageBytes) * 100).toFixed(1)) : 0,
+  }));
+
   const cc = user.contributionsCollection;
   const calendar = cc.contributionCalendar;
   const days = calendar.weeks.flatMap((w) => w.contributionDays);
+
+  let peakDay = { count: 0, date: null };
+  let activeDays = 0;
+  for (const day of days) {
+    if (day.contributionCount > 0) activeDays += 1;
+    if (day.contributionCount > peakDay.count) {
+      peakDay = { count: day.contributionCount, date: day.date };
+    }
+  }
 
   // Compute current & longest streaks from daily contribution calendar
   let longestStreak = { count: 0, start: null, end: null };
@@ -153,23 +168,34 @@ async function main() {
     }
   }
 
+  const prsCount = cc.totalPullRequestContributions ?? 0;
+  const commitsCount = (cc.totalCommitContributions ?? 0) + (cc.restrictedContributionsCount ?? 0);
+
   const payload = {
     fetchedAt: new Date().toISOString(),
     username: user.login,
     followers: user.followers.totalCount,
     stats: {
-      commits: cc.totalCommitContributions + cc.restrictedContributionsCount,
-      prs: cc.totalPullRequestContributions,
-      issues: cc.totalIssueContributions,
+      commits: commitsCount,
+      prs: prsCount,
+      pullRequests: prsCount,
+      issues: cc.totalIssueContributions ?? 0,
       stars: totalStars,
-      repos: user.repositories.totalCount,
+      repos: user.repositories.totalCount ?? 0,
+      totalContributions: calendar.totalContributions ?? 0,
     },
-    languages,
+    languages: enrichedLanguages,
     calendar: {
       totalContributions: calendar.totalContributions,
       weeks: calendar.weeks,
       longestStreak,
       currentStreak,
+      peakDay,
+      activeDays,
+    },
+    streaks: {
+      current: currentStreak,
+      longest: longestStreak,
     },
   };
 

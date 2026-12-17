@@ -125,12 +125,115 @@ function buildSampleGithubData(username) {
   };
 }
 
-function loadGithubData() {
-  if (fs.existsSync(githubDataPath)) {
-    const raw = JSON.parse(fs.readFileSync(githubDataPath, 'utf8'));
-    return { ...raw, isSample: false };
+function computeCalendarMetrics(weeks, rawStats = {}) {
+  const days = (weeks || []).flatMap((w) => w.contributionDays || []);
+  let longest = { count: 0, start: null, end: null };
+  let runCount = 0;
+  let runStart = null;
+  let activeDays = 0;
+  let peakDay = { count: 0, date: null };
+  let daySum = 0;
+
+  for (const day of days) {
+    const c = Number(day.contributionCount ?? 0);
+    daySum += c;
+    if (c > 0) {
+      activeDays += 1;
+      if (c > peakDay.count) peakDay = { count: c, date: day.date };
+      if (runCount === 0) runStart = day.date;
+      runCount += 1;
+      if (runCount >= longest.count) {
+        longest = { count: runCount, start: runStart, end: day.date };
+      }
+    } else {
+      runCount = 0;
+      runStart = null;
+    }
   }
-  return buildSampleGithubData(config.username);
+
+  let current = { count: 0, start: null, end: null };
+  for (let i = days.length - 1; i >= 0; i -= 1) {
+    const day = days[i];
+    const c = Number(day.contributionCount ?? 0);
+    if (i === days.length - 1 && c === 0) continue;
+    if (c > 0) {
+      if (current.count === 0) current.end = day.date;
+      current.start = day.date;
+      current.count += 1;
+    } else {
+      break;
+    }
+  }
+
+  return { activeDays, peakDay, longest, current, total: Number(rawStats.totalContributions ?? daySum) };
+}
+
+function normalizeLanguages(rawLangs) {
+  const sorted = [...(rawLangs || [])]
+    .filter((l) => l && l.name && Number(l.size ?? l.percent ?? 0) > 0)
+    .sort((a, b) => Number(b.size ?? b.percent ?? 0) - Number(a.size ?? a.percent ?? 0))
+    .slice(0, 5);
+
+  if (!sorted.length) {
+    return [{ name: 'No Language Data', color: '#6366f1', cells: 100, shareText: '100.0%' }];
+  }
+
+  const totalWeight = sorted.reduce((s, l) => s + Number(l.size ?? l.percent ?? 0), 0);
+  const rawShares = sorted.map((l) => (Number(l.size ?? l.percent ?? 0) / totalWeight) * 100);
+
+  // Hamilton largest-remainder method so the 10x10 matrix always sums to exact 100 cells
+  const floors = rawShares.map((v) => Math.floor(v));
+  let remainder = 100 - floors.reduce((s, v) => s + v, 0);
+  const order = rawShares
+    .map((v, idx) => ({ idx, frac: v - floors[idx] }))
+    .sort((a, b) => b.frac - a.frac);
+  for (let i = 0; i < remainder; i += 1) {
+    floors[order[i % order.length].idx] += 1;
+  }
+
+  return sorted.map((l, idx) => ({
+    name: l.name,
+    color: l.color || '#6366f1',
+    cells: floors[idx],
+    exactPct: rawShares[idx],
+    shareText: `${rawShares[idx].toFixed(1)}%`,
+  }));
+}
+
+function loadGithubData() {
+  const base = fs.existsSync(githubDataPath)
+    ? { ...JSON.parse(fs.readFileSync(githubDataPath, 'utf8')), isSample: false }
+    : buildSampleGithubData(config.username);
+
+  const weeks = base.calendar?.weeks || [];
+  const computed = computeCalendarMetrics(weeks, base.stats);
+
+  const commits = Number(base.stats?.commits ?? 0);
+  const pullRequests = Number(base.stats?.pullRequests ?? base.stats?.prs ?? 0);
+  const issues = Number(base.stats?.issues ?? 0);
+  const stars = Number(base.stats?.stars ?? 0);
+  const repos = Number(base.stats?.repos ?? 0);
+  const totalContributions = Number(base.calendar?.totalContributions ?? computed.total ?? commits);
+
+  const rawLongest = base.calendar?.longestStreak || base.streaks?.longest;
+  const rawCurrent = base.calendar?.currentStreak || base.streaks?.current;
+  const longest = rawLongest && rawLongest.count > 0 ? rawLongest : computed.longest;
+  const current = rawCurrent && rawCurrent.count > 0 ? rawCurrent : computed.current;
+
+  return {
+    isSample: Boolean(base.isSample),
+    username: base.username || config.username,
+    followers: Number(base.followers ?? 0),
+    stats: { commits, pullRequests, issues, stars, repos, totalContributions },
+    languages: normalizeLanguages(base.languages),
+    calendar: {
+      totalContributions,
+      weeks,
+      activeDays: Number(base.calendar?.activeDays ?? computed.activeDays),
+      peakDay: base.calendar?.peakDay?.count ? base.calendar.peakDay : computed.peakDay,
+    },
+    streaks: { current, longest },
+  };
 }
 
 function fmtDateRange(streak) {
@@ -651,7 +754,7 @@ async function renderCertCard(cert, idx, mode) {
 }
 
 // ============================================================================
-// 8. STATS TELEMETRY CARD (630 x 320)
+// 8. STATS TELEMETRY CARD (630 x 332) — Segmented LED Telemetry + Velocity Ring
 // ============================================================================
 async function renderStatsCard(gh, mode) {
   const t = getTheme(mode);
@@ -663,21 +766,49 @@ async function renderStatsCard(gh, mode) {
     { label: 'PUBLIC REPOS', value: gh.stats.repos, color: t.brand },
   ];
   const maxVal = Math.max(1, ...rows.map((r) => r.value));
-  const barMaxW = 330;
+  const segCount = 14;
+  const segW = 14;
+  const segGap = 4;
 
-  const barsSvg = rows
+  const rowsSvg = rows
     .map((r, i) => {
-      const y = 96 + i * 40;
-      const ratio = r.value === 0 ? 0.04 : Math.max(0.08, Math.log10(r.value + 1) / Math.log10(maxVal + 1));
-      const fillW = Math.round(barMaxW * ratio);
+      const y = 88 + i * 44;
+      const ratio =
+        r.value === 0 ? 0 : Math.min(1, Math.max(0.12, Math.log10(r.value + 1) / Math.log10(maxVal + 1)));
+      const litSegs = r.value === 0 ? 0 : Math.max(1, Math.round(segCount * ratio));
+
+      const segments = Array.from({ length: segCount }, (_, sIdx) => {
+        const sx = 42 + sIdx * (segW + segGap);
+        const lit = sIdx < litSegs;
+        return `<rect x="${sx}" y="${y + 23}" width="${segW}" height="5" rx="2" fill="${lit ? r.color : t.chipBg}" opacity="${lit ? '0.95' : '0.65'}"/>`;
+      }).join('');
+
       return `
-        <text x="28" y="${y + 18}" fill="${t.textSecondary}" font-size="11.5" font-weight="700" letter-spacing="0.8" class="mono">${esc(r.label)}</text>
-        <rect x="184" y="${y + 5}" width="${barMaxW}" height="16" rx="5" fill="${t.glassElevated}" stroke="${t.borderSubtle}"/>
-        <rect x="184" y="${y + 5}" width="${fillW}" height="16" rx="5" fill="${r.color}"/>
-        <text x="602" y="${y + 19}" text-anchor="end" fill="${t.textPrimary}" font-size="16" font-weight="800" class="orb">${r.value}</text>
+        <rect x="28" y="${y}" width="376" height="36" rx="9" fill="${t.glassCard}" stroke="${t.border}"/>
+        <circle cx="44" cy="${y + 12}" r="3.5" fill="${r.color}"/>
+        <text x="56" y="${y + 16}" fill="${t.textSecondary}" font-size="10.5" font-weight="700" letter-spacing="0.8" class="mono">${esc(r.label)}</text>
+        <text x="392" y="${y + 19}" text-anchor="end" fill="${t.textPrimary}" font-size="15.5" font-weight="800" class="orb">${r.value}</text>
+        ${segments}
       `;
     })
     .join('');
+
+  // Right Velocity Dial Ring HUD
+  const cx = 511;
+  const cy = 185;
+  const radius = 45;
+  const circ = 2 * Math.PI * radius;
+  const activeRatio = Math.min(0.92, Math.max(0.24, gh.calendar.activeDays / 180));
+  const arcLen = (circ * activeRatio).toFixed(1);
+  const gapLen = (circ - arcLen).toFixed(1);
+  const dialTicks = Array.from({ length: 24 }, (_, idx) => {
+    const ang = (idx * 15 * Math.PI) / 180;
+    const x1 = (cx + Math.cos(ang) * 55).toFixed(1);
+    const y1 = (cy + Math.sin(ang) * 55).toFixed(1);
+    const x2 = (cx + Math.cos(ang) * (idx % 3 === 0 ? 61 : 58)).toFixed(1);
+    const y2 = (cy + Math.sin(ang) * (idx % 3 === 0 ? 61 : 58)).toFixed(1);
+    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${idx % 3 === 0 ? t.brandSoft : t.border}" stroke-width="1.3"/>`;
+  }).join('');
 
   const sampleBadge = gh.isSample
     ? `<rect x="498" y="28" width="104" height="22" rx="6" fill="${t.glassElevated}" stroke="${t.border}"/><text x="550" y="43" text-anchor="middle" fill="${t.amber}" font-size="10" font-weight="700" class="mono">SAMPLE DATA</text>`
@@ -687,43 +818,65 @@ async function renderStatsCard(gh, mode) {
     <text x="28" y="38" fill="${t.brandSoft}" font-size="10.5" font-weight="700" letter-spacing="1.2" class="mono">• GRAPHQL TELEMETRY</text>
     <text x="28" y="68" fill="${t.textPrimary}" font-size="21" font-weight="800" letter-spacing="0.9" class="orb">GITHUB STATS.</text>
     ${sampleBadge}
-    ${barsSvg}
+    ${rowsSvg}
+
+    <!-- Velocity Gauge Panel -->
+    <rect x="420" y="88" width="182" height="212" rx="12" fill="${t.glassCard}" stroke="${t.border}"/>
+    <text x="511" y="109" text-anchor="middle" fill="${t.textMuted}" font-size="9.5" font-weight="700" letter-spacing="1.1" class="mono">1YR OUTPUT</text>
+    ${dialTicks}
+    <circle cx="${cx}" cy="${cy}" r="${radius}" fill="none" stroke="${t.chipBg}" stroke-width="8"/>
+    <circle cx="${cx}" cy="${cy}" r="${radius}" fill="none" stroke="${t.cyanSoft}" stroke-width="8" stroke-linecap="round"
+      stroke-dasharray="${arcLen} ${gapLen}" transform="rotate(-90 ${cx} ${cy})"/>
+    <text x="${cx}" y="${cy + 3}" text-anchor="middle" fill="${t.textPrimary}" font-size="24" font-weight="800" class="orb">${gh.stats.totalContributions}</text>
+    <text x="${cx}" y="${cy + 19}" text-anchor="middle" fill="${t.textMuted}" font-size="8.5" font-weight="700" letter-spacing="0.9" class="mono">1YR TOTAL</text>
+    <line x1="438" y1="256" x2="584" y2="256" stroke="${t.borderSubtle}"/>
+    <text x="511" y="275" text-anchor="middle" fill="${t.brandSoft}" font-size="10.5" font-weight="700" class="mono">${gh.calendar.activeDays} ACTIVE DAYS</text>
+    <text x="511" y="290" text-anchor="middle" fill="${t.textMuted}" font-size="9.5" class="mono">PEAK: ${gh.calendar.peakDay.count}/DAY</text>
   `;
 
   return wrapCardSvg({
     id: 'stats',
     width: 630,
-    height: 316,
+    height: 324,
     mode,
-    usedText: `GRAPHQL TELEMETRY GITHUB STATS LIVE API SAMPLE DATA ${rows.map((r) => `${r.label} ${r.value}`).join(' ')}`,
+    usedText: `GRAPHQL TELEMETRY GITHUB STATS LIVE API SAMPLE DATA 1YR OUTPUT CONTRIBUTIONS ACTIVE DAYS PEAK DAY ${gh.stats.totalContributions} ${gh.calendar.activeDays} ${gh.calendar.peakDay.count} ${rows.map((r) => `${r.label} ${r.value}`).join(' ')}`,
     fontFamilies: ['orbitron', 'mono'],
     body,
   });
 }
 
 // ============================================================================
-// 9. LANGUAGES DISTRIBUTION CARD (630 x 316) — 10x10 Matrix + Legend
+// 9. LANGUAGES DISTRIBUTION CARD (630 x 324) — Spectrum Bar + 10x10 Mosaic
 // ============================================================================
 async function renderLanguagesCard(gh, mode) {
   const t = getTheme(mode);
-  const topLangs = (gh.languages || []).slice(0, 5);
-  const assigned = topLangs.reduce((sum, l) => sum + (l.percent || 0), 0);
-  if (topLangs.length && assigned < 100) {
-    topLangs[0] = { ...topLangs[0], percent: topLangs[0].percent + (100 - assigned) };
-  }
+  const topLangs = gh.languages;
 
   const cells = [];
   for (const lang of topLangs) {
-    for (let k = 0; k < (lang.percent || 0) && cells.length < 100; k += 1) {
+    for (let k = 0; k < lang.cells && cells.length < 100; k += 1) {
       cells.push(lang.color);
     }
   }
   while (cells.length < 100) cells.push(t.chipBg);
 
-  const sq = 16;
-  const gap = 3.5;
-  const ox = 28;
-  const oy = 96;
+  // Seamless Spectrum DNA Ribbon along top
+  let specX = 28;
+  const specTotalW = 574;
+  const spectrumSegments = topLangs
+    .map((lang, idx) => {
+      const w = idx === topLangs.length - 1 ? 28 + specTotalW - specX : Math.max(8, Math.round((specTotalW * lang.cells) / 100));
+      const rect = `<rect x="${specX}" y="86" width="${w}" height="8" fill="${lang.color}"/>`;
+      specX += w;
+      return rect;
+    })
+    .join('');
+
+  // Framed 10x10 Grid on Left
+  const sq = 15.5;
+  const gap = 3;
+  const ox = 41;
+  const oy = 119;
   const matrixSvg = cells
     .map((fill, idx) => {
       const col = idx % 10;
@@ -732,15 +885,18 @@ async function renderLanguagesCard(gh, mode) {
     })
     .join('');
 
+  // Ranked Language Pills on Right
   const legendSvg = topLangs
     .map((lang, i) => {
-      const y = 104 + i * 38;
+      const y = 107 + i * 39;
       return `
-        <circle cx="258" cy="${y + 8}" r="5.5" fill="${lang.color}"/>
-        <text x="274" y="${y + 13}" fill="${t.textPrimary}" font-size="13.5" font-weight="600" class="sans">${esc(lang.name)}</text>
-        <text x="602" y="${y + 13}" text-anchor="end" fill="${t.textPrimary}" font-size="14" font-weight="700" class="orb">${lang.percent}%</text>
-        <rect x="274" y="${y + 21}" width="328" height="5" rx="2.5" fill="${t.glassElevated}"/>
-        <rect x="274" y="${y + 21}" width="${Math.max(8, Math.round((328 * lang.percent) / 100))}" height="5" rx="2.5" fill="${lang.color}"/>
+        <rect x="252" y="${y}" width="350" height="33" rx="8" fill="${t.glassCard}" stroke="${t.border}"/>
+        <text x="266" y="${y + 20}" fill="${t.textMuted}" font-size="9.5" font-weight="700" class="mono">0${i + 1}</text>
+        <circle cx="290" cy="${y + 16}" r="4.5" fill="${lang.color}"/>
+        <text x="304" y="${y + 20}" fill="${t.textPrimary}" font-size="12.5" font-weight="600" class="sans">${esc(lang.name)}</text>
+        <text x="588" y="${y + 20}" text-anchor="end" fill="${t.textPrimary}" font-size="13" font-weight="700" class="orb">${esc(lang.shareText)}</text>
+        <rect x="264" y="${y + 27}" width="324" height="3" rx="1.5" fill="${t.glassElevated}"/>
+        <rect x="264" y="${y + 27}" width="${Math.max(8, Math.round((324 * lang.cells) / 100))}" height="3" rx="1.5" fill="${lang.color}"/>
       `;
     })
     .join('');
@@ -753,6 +909,9 @@ async function renderLanguagesCard(gh, mode) {
     <text x="28" y="38" fill="${t.brandSoft}" font-size="10.5" font-weight="700" letter-spacing="1.2" class="mono">• CODEBASE COMPOSITION</text>
     <text x="28" y="68" fill="${t.textPrimary}" font-size="21" font-weight="800" letter-spacing="0.9" class="orb">TOP LANGUAGES.</text>
     ${sampleBadge}
+    <clipPath id="clip-spec-${mode}"><rect x="28" y="86" width="574" height="8" rx="4"/></clipPath>
+    <g clip-path="url(#clip-spec-${mode})">${spectrumSegments}</g>
+    <rect x="28" y="107" width="208" height="193" rx="12" fill="${t.glassCard}" stroke="${t.border}"/>
     ${matrixSvg}
     ${legendSvg}
   `;
@@ -760,24 +919,25 @@ async function renderLanguagesCard(gh, mode) {
   return wrapCardSvg({
     id: 'languages',
     width: 630,
-    height: 316,
+    height: 324,
     mode,
-    usedText: `CODEBASE COMPOSITION TOP LANGUAGES SAMPLE DATA 100 UNITS ${topLangs.map((l) => `${l.name} ${l.percent}%`).join(' ')}`,
+    usedText: `CODEBASE COMPOSITION TOP LANGUAGES SAMPLE DATA 100 UNITS 01 02 03 04 05 ${topLangs.map((l) => `${l.name} ${l.shareText}`).join(' ')}`,
     fontFamilies: ['orbitron', 'mono', 'sans'],
     body,
   });
 }
 
 // ============================================================================
-// 10. CONTRIBUTION GRAPH & STREAK CARD (1280 x 284)
+// 10. CONTRIBUTION GRAPH & STREAK CARD (1280 x 308) — Matrix + Month Labels
 // ============================================================================
 async function renderStreakCard(gh, mode) {
   const t = getTheme(mode);
   const weeks = (gh.calendar?.weeks || []).slice(-53);
   const sq = 13.5;
-  const gap = 3.2;
-  const ox = 336;
-  const oy = 96;
+  const gap = 2.8;
+  const step = sq + gap;
+  const ox = 360;
+  const oy = 114;
 
   const levelMap = {
     NONE: t.heatmap[0],
@@ -789,16 +949,46 @@ async function renderStreakCard(gh, mode) {
 
   const longestStart = gh.streaks?.longest?.start;
   const longestEnd = gh.streaks?.longest?.end;
+  const monthsShort = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+
+  let lastMonth = -1;
+  const monthLabels = weeks
+    .map((week, wIdx) => {
+      const firstDay = week.contributionDays?.[0]?.date;
+      if (!firstDay) return '';
+      const monthIdx = Number(firstDay.split('-')[1]) - 1;
+      if (monthIdx === lastMonth || wIdx > weeks.length - 3) return '';
+      lastMonth = monthIdx;
+      const mx = (ox + wIdx * step).toFixed(1);
+      return `<text x="${mx}" y="106" fill="${t.textMuted}" font-size="9" font-weight="700" class="mono">${monthsShort[monthIdx]}</text>`;
+    })
+    .join('');
+
+  const weekdayLabels = [
+    { label: 'M', row: 1 },
+    { label: 'W', row: 3 },
+    { label: 'F', row: 5 },
+  ]
+    .map(
+      (d) =>
+        `<text x="342" y="${(oy + d.row * step + 10.5).toFixed(1)}" fill="${t.textMuted}" font-size="9" font-weight="700" class="mono">${d.label}</text>`
+    )
+    .join('');
 
   const squaresSvg = weeks
     .map((week, wIdx) =>
       (week.contributionDays || [])
         .map((day, dIdx) => {
-          const x = (ox + wIdx * (sq + gap)).toFixed(1);
-          const y = (oy + dIdx * (sq + gap)).toFixed(1);
+          const x = (ox + wIdx * step).toFixed(1);
+          const y = (oy + dIdx * step).toFixed(1);
           const inLongest = longestStart && longestEnd && day.date >= longestStart && day.date <= longestEnd;
+          const isZero = Number(day.contributionCount ?? 0) === 0;
           const fill = inLongest ? t.cyanSoft : levelMap[day.contributionLevel] || t.heatmap[0];
-          const stroke = inLongest ? ` stroke="${t.textPrimary}" stroke-opacity="0.35" stroke-width="0.7"` : '';
+          const stroke = inLongest
+            ? ` stroke="${t.textPrimary}" stroke-opacity="0.45" stroke-width="0.9"`
+            : isZero
+              ? ` stroke="${t.borderSubtle}" stroke-width="0.7"`
+              : '';
           return `<rect x="${x}" y="${y}" width="${sq}" height="${sq}" rx="3"${stroke} fill="${fill}"/>`;
         })
         .join('')
@@ -806,18 +996,34 @@ async function renderStreakCard(gh, mode) {
     .join('');
 
   const kpis = [
-    { label: 'TOTAL CONTRIBUTIONS', val: `${gh.calendar?.totalContributions ?? gh.stats.totalContributions}`, sub: 'Last 52 weeks', y: 96 },
-    { label: 'CURRENT STREAK', val: `${gh.streaks?.current?.count ?? 0}d`, sub: fmtDateRange(gh.streaks?.current), y: 158 },
-    { label: 'LONGEST STREAK', val: `${gh.streaks?.longest?.count ?? 0}d`, sub: fmtDateRange(gh.streaks?.longest), y: 220, highlight: true },
+    {
+      label: 'TOTAL CONTRIBUTIONS',
+      val: `${gh.calendar.totalContributions}`,
+      sub: `${gh.calendar.activeDays} active days (1yr)`,
+      y: 90,
+    },
+    {
+      label: 'CURRENT STREAK',
+      val: `${gh.streaks?.current?.count ?? 0}d`,
+      sub: fmtDateRange(gh.streaks?.current),
+      y: 158,
+    },
+    {
+      label: 'LONGEST STREAK',
+      val: `${gh.streaks?.longest?.count ?? 0}d`,
+      sub: fmtDateRange(gh.streaks?.longest),
+      y: 226,
+      highlight: true,
+    },
   ];
 
   const kpiSvg = kpis
     .map(
       (k) => `
-      <rect x="46" y="${k.y}" width="260" height="52" rx="10" fill="${t.glassCard}" stroke="${k.highlight ? t.cyanSoft : t.border}"/>
-      <text x="62" y="${k.y + 20}" fill="${k.highlight ? t.cyanSoft : t.textMuted}" font-size="9.5" font-weight="700" letter-spacing="0.8" class="mono">${esc(k.label)}</text>
-      <text x="62" y="${k.y + 40}" fill="${t.textSecondary}" font-size="10.5" class="sans">${esc(k.sub)}</text>
-      <text x="292" y="${k.y + 37}" text-anchor="end" fill="${k.highlight ? t.cyanSoft : t.textPrimary}" font-size="20" font-weight="800" class="orb">${esc(k.val)}</text>
+      <rect x="46" y="${k.y}" width="264" height="58" rx="10" fill="${t.glassCard}" stroke="${k.highlight ? t.cyanSoft : t.border}"/>
+      <text x="62" y="${k.y + 22}" fill="${k.highlight ? t.cyanSoft : t.textMuted}" font-size="9.5" font-weight="700" letter-spacing="0.8" class="mono">${esc(k.label)}</text>
+      <text x="62" y="${k.y + 43}" fill="${t.textSecondary}" font-size="10.5" class="sans">${esc(k.sub)}</text>
+      <text x="296" y="${k.y + 39}" text-anchor="end" fill="${k.highlight ? t.cyanSoft : t.textPrimary}" font-size="20" font-weight="800" class="orb">${esc(k.val)}</text>
     `
     )
     .join('');
@@ -826,25 +1032,33 @@ async function renderStreakCard(gh, mode) {
     ? `<rect x="1128" y="34" width="106" height="24" rx="6" fill="${t.glassElevated}" stroke="${t.border}"/><text x="1181" y="50" text-anchor="middle" fill="${t.amber}" font-size="10" font-weight="700" class="mono">SAMPLE DATA</text>`
     : `<rect x="1084" y="34" width="150" height="24" rx="6" fill="${t.emeraldBg}" stroke="${t.emeraldBorder}"/><text x="1159" y="50" text-anchor="middle" fill="${t.emeraldSoft}" font-size="10" font-weight="700" class="mono">PRIVATE + PUBLIC</text>`;
 
+  const peakNote = gh.calendar.peakDay?.date
+    ? `PEAK DAY: ${gh.calendar.peakDay.count} CONTRIBUTIONS (${gh.calendar.peakDay.date})`
+    : 'HIGHLIGHTED CYAN SQUARES: LONGEST STREAK WINDOW';
+
   const body = `
     <text x="46" y="42" fill="${t.brandSoft}" font-size="11" font-weight="700" letter-spacing="1.4" class="mono">• CONSISTENCY &amp; HEATMAP // 52 WEEKS</text>
     <text x="46" y="74" fill="${t.textPrimary}" font-size="23" font-weight="800" letter-spacing="1" class="orb">CONTRIBUTION ACTIVITY.</text>
     ${sampleBadge}
     ${kpiSvg}
-    <rect x="322" y="88" width="912" height="148" rx="12" fill="${t.glassCard}" stroke="${t.border}"/>
+    <rect x="326" y="90" width="908" height="194" rx="12" fill="${t.glassCard}" stroke="${t.border}"/>
+    ${monthLabels}
+    ${weekdayLabels}
     ${squaresSvg}
-    <text x="336" y="256" fill="${t.textMuted}" font-size="10.5" class="mono">HIGHLIGHTED CYAN SQUARES: LONGEST STREAK WINDOW</text>
-    <text x="1096" y="256" text-anchor="end" fill="${t.textMuted}" font-size="10.5" class="mono">LESS</text>
-    ${t.heatmap.map((c, idx) => `<rect x="${1104 + idx * 14}" y="246" width="11" height="11" rx="2.5" fill="${c}"/>`).join('')}
-    <text x="1182" y="256" fill="${t.textMuted}" font-size="10.5" class="mono">MORE</text>
+    <line x1="344" y1="246" x2="1218" y2="246" stroke="${t.borderSubtle}"/>
+    <circle cx="352" cy="266" r="4" fill="${t.cyanSoft}"/>
+    <text x="364" y="270" fill="${t.textMuted}" font-size="10" font-weight="600" class="mono">${esc(peakNote)}</text>
+    <text x="1096" y="270" text-anchor="end" fill="${t.textMuted}" font-size="10" class="mono">LESS</text>
+    ${t.heatmap.map((c, idx) => `<rect x="${1104 + idx * 14}" y="260" width="11" height="11" rx="2.5" fill="${c}"/>`).join('')}
+    <text x="1182" y="270" fill="${t.textMuted}" font-size="10" class="mono">MORE</text>
   `;
 
   return wrapCardSvg({
     id: 'streak',
     width: 1280,
-    height: 288,
+    height: 306,
     mode,
-    usedText: `CONSISTENCY HEATMAP CONTRIBUTION ACTIVITY SAMPLE DATA PRIVATE PUBLIC HIGHLIGHTED CYAN SQUARES LONGEST STREAK WINDOW LESS MORE ${kpis.map((k) => `${k.label} ${k.val} ${k.sub}`).join(' ')}`,
+    usedText: `CONSISTENCY HEATMAP CONTRIBUTION ACTIVITY SAMPLE DATA PRIVATE PUBLIC ${peakNote} ${monthsShort.join(' ')} M W F LESS MORE ${kpis.map((k) => `${k.label} ${k.val} ${k.sub}`).join(' ')}`,
     fontFamilies: ['orbitron', 'mono', 'sans'],
     body,
   });

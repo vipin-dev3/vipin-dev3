@@ -116,6 +116,7 @@ async function main() {
     }
   }
 
+  const languages = [...languageMap.values()].sort((a, b) => b.size - a.size);
   const totalLanguageBytes = languages.reduce((sum, l) => sum + (l.size || 0), 0);
   const enrichedLanguages = languages.map((l) => ({
     ...l,

@@ -119,7 +119,7 @@
         <text x="266" y="166" fill="#64748b" font-size="9.5" font-weight="700" class="mono">02</text>
         <circle cx="290" cy="162" r="4.5" fill="#3572A5"/>
         <text x="304" y="166" fill="#0f172a" font-size="12.5" font-weight="600" class="sans">Python</text>
-        <text x="588" y="166" text-anchor="end" fill="#0f172a" font-size="13" font-weight="700" class="orb">29.1%</text>
+        <text x="588" y="166" text-anchor="end" fill="#0f172a" font-size="13" font-weight="700" class="orb">29.2%</text>
         <rect x="264" y="173" width="324" height="3" rx="1.5" fill="#f1f5f9"/>
         <rect x="264" y="173" width="94" height="3" rx="1.5" fill="#3572A5"/>
       
